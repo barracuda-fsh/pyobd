@@ -428,13 +428,7 @@ def dtc(messages):
     print("len messages == ",len(messages))
     for message in messages:
         print("len data == ", len(message.data))
-        #  # remove the mode and DTC_count bytes
-        if message.can == False:
-            d += message.data[2:]
-        elif message.can and message.num_frames == 1:
-            d += message.data[2:]  # remove the mode and DTC_count bytes
-        elif message.can and message.num_frames > 1:
-            d += message.data[0:]  # remove the mode and DTC_count bytes
+        d += message.data[2:]  # remove the mode and DTC_count bytes
     print(d)
     print(len(d))
 
@@ -519,8 +513,15 @@ def decode_encoded_string(messages, length):
     # Encoded strings come in bundles of messages with leading null values to
     # pad out the string to the next full message size. We strip off the
     # leading null characters here and return the resulting string.
-    return d.strip().strip(b'\x00' b'\x01' b'\x02' b'\\x00' b'\\x01' b'\\x02')
+    #return d.strip().strip(b'\x00' b'\x01' b'\x02' b'\\x00' b'\\x01' b'\\x02')
+    # strip only the padding/count control bytes, not ASCII '0', '1', '2'
+    d = d.strip(b'\x00\x01\x02 ')
 
+    # anything still longer than the string is leftover header/padding in front
+    if len(d) > length:
+        d = d[-length:]
+
+    return d
 
 def cvn(messages):
     d = decode_encoded_string(messages, 4)
