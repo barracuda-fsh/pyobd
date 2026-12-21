@@ -171,33 +171,19 @@ class CANProtocol(Protocol):
     def parse_message(self, message):
 
         frames = message.frames
-        print("How many frames? ", len(frames))
+        # drop "response pending" / negative replies (7F xx 78 etc.) that an
+        # ECU may send before the real answer, so they don't get mixed in
+        frames = [f for f in frames if not (f.type == self.FRAME_TYPE_SF and len(f.data) > 1 and f.data[1] == 0x7F)]
+        if not frames:
+            return False
+        message.frames = frames
         message.num_frames = len(frames)
         message.can = True
-        if (len(frames) >= 1) and (frames[0].type == self.FRAME_TYPE_SF):
-            if len(frames) == 1:
-                frame = frames[0]
-                print("Frame type: ", frame.type)
-                if frame.type != self.FRAME_TYPE_SF:
-                    logger.debug("Recieved lone frame not marked as single frame")
-                    print("Recieved lone frame not marked as single frame")
-                    return False
-
-                # extract data, ignore PCI byte and anything after the marked length
-                #             [      Frame       ]
-                #                [     Data      ]
-                # 00 00 07 E8 06 41 00 BE 7F B8 13 xx xx xx xx, anything else is ignored
-                #message.data = frame.data[1:1 + frame.data_len]
-                message.data = frame.data[1:1 + frame.data_len]
-
-
-            elif len(frames) > 1:
-                print("I AM HERE! DTC multiple frames!")
-                for frame in frames:
-                    print("Frame: " , frame.data)
-                    message.data += frame.data[2:8]
-                #message.data =message.data.rstrip(b'\x00\x00\x00\x00')
-                print ("Message data: ", message.data)
+        if all(f.type == self.FRAME_TYPE_SF for f in frames):
+            # one (or a repeated) single frame: use the last one
+            frame = frames[-1]
+            # ignore PCI byte and anything after the marked length
+            message.data = frame.data[1:1 + frame.data_len]
 
 
         else:

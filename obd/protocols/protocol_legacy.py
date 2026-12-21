@@ -60,7 +60,8 @@ class LegacyProtocol(Protocol):
             logger.debug("Dropped frame for being too short")
             return False
 
-        if len(raw_bytes) > 11:
+        #if len(raw_bytes) > 11:
+        if len(raw_bytes) > 260:
             logger.debug("Dropped frame for being too long")
             return False
 
