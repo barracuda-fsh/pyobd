@@ -524,7 +524,16 @@ def decode_encoded_string(messages, length):
     return d
 
 def cvn(messages):
-    d = decode_encoded_string(messages, 4)
-    if d is None:
+    """ Returns 8 hex digits per CVN. CVNs are binary, so nothing can be stripped. """
+    d = messages[0].data[2:]
+
+    # Each CVN is 4 bytes. One extra byte in front is the item count (CAN) or
+    # the sequence number (legacy single frame).
+    if len(d) % 4 == 1:
+        d = d[1:]
+
+    if not d or len(d) % 4 != 0:
+        logger.debug("Invalid CVN {}. Discarding...", d)
         return None
+
     return bytes_to_hex(d)
