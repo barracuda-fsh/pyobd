@@ -919,7 +919,7 @@ class MyApp(wx.App):
                         first_time_sensors = False
                         for command in obd.commands[1]:
                             if command:
-                                if command.command not in (b"0100", b"0120", b"0140"): #, b"0103", b"0141" #b"0101", b"0103", b"0102", b"011C", b"0151", b"0113"
+                                if command.command not in (b"0100", b"0120", b"0140", b"0160", b"0180", b"01A0"): #, b"0103", b"0141" #b"0101", b"0103", b"0102", b"011C", b"0151", b"0113"
                                     r = self.connection.connection.query(command)
                                     if r.value == None and command.command != b"0103":
                                         continue
@@ -1046,7 +1046,7 @@ class MyApp(wx.App):
                         counter = 0
                         for sens in freezeframe_list:
                             for command in obd.commands[2]:
-                                if command.command == sens[0]:
+                                if command and command.command == sens[0]:
                                     r = self.connection.connection.query(command)
                                     if r.value == None:
                                         #reconnect()
@@ -1080,7 +1080,7 @@ class MyApp(wx.App):
                         first_time_graph = False
                         for command in obd.commands[1]:
                             if command:
-                                if command.command not in (b"0100" , b"0101", b"0120", b"0140", b"0103", b"0102", b"011C", b"0113", b"0141", b"0151"):
+                                if command.command not in (b"0100" , b"0101", b"0120", b"0140", b"0160", b"0180", b"01A0", b"0103", b"0102", b"011C", b"0113", b"0141", b"0151"):
                                     r = self.connection.connection.query(command)
                                     if r.value == None:
                                         continue
@@ -1203,7 +1203,7 @@ class MyApp(wx.App):
                         first_time_graphs = False
                         for command in obd.commands[1]:
                             if command:
-                                if command.command not in (b"0100" , b"0101", b"0120", b"0140", b"0103", b"0102", b"011C", b"0113", b"0141", b"0151"):
+                                if command.command not in (b"0100" , b"0101", b"0120", b"0140", b"0160", b"0180", b"01A0", b"0103", b"0102", b"011C", b"0113", b"0141", b"0151"):
                                     r = self.connection.connection.query(command)
                                     if r.value == None:
                                         continue
@@ -1538,7 +1538,7 @@ class MyApp(wx.App):
                         for command in obd.commands[1]:
                             if command:
                                 if command.command not in (
-                                b"0100", b"0101", b"0120", b"0140", b"0103", b"0102", b"011C", b"0113", b"0141",
+                                b"0100", b"0101", b"0120", b"0140", b"0160", b"0180", b"01A0", b"0103", b"0102", b"011C", b"0113", b"0141",
                                 b"0151"):
                                     r = self.connection.connection.query(command)
                                     if r.value == None:

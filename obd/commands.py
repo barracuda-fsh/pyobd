@@ -150,11 +150,22 @@ __mode1__ = [
     OBDCommand("FUEL_INJECT_TIMING"         , "Fuel injection timing"                   , b"015D", 4, inject_timing,         ECU.ENGINE, True),
     OBDCommand("FUEL_RATE"                  , "Engine fuel rate"                        , b"015E", 4, fuel_rate,             ECU.ENGINE, True),
     OBDCommand("EMISSION_REQ"               , "Designed emission requirements"          , b"015F", 3, drop,                  ECU.ENGINE, True),
+
+    OBDCommand("PIDS_D"                     , "Supported PIDs [61-80]"                  , b"0160", 6, pid,                   ECU.ENGINE, True),
+] + ([None] * 31) + [ # 61 - 7F not implemented
+    OBDCommand("PIDS_E"                     , "Supported PIDs [81-A0]"                  , b"0180", 6, pid,                   ECU.ENGINE, True),
+] + ([None] * 31) + [ # 81 - 9F not implemented
+    OBDCommand("PIDS_F"                     , "Supported PIDs [A1-C0]"                  , b"01A0", 6, pid,                   ECU.ENGINE, True),
+] + ([None] * 5) + [ # A1 - A5 not implemented
+    OBDCommand("ODOMETER"                   , "Odometer"                                , b"01A6", 6, odometer,              ECU.ENGINE, True),
 ]
 
 # mode 2 is the same as mode 1, but returns values from when the DTC occured
 __mode2__ = []
 for c in __mode1__:
+    if c is None:  # keep the PID order
+        __mode2__.append(None)
+        continue
     c = c.clone()
     c.command = b"02" + c.command[2:]  # change the mode: 0100 ---> 0200
     c.name = "DTC_" + c.name

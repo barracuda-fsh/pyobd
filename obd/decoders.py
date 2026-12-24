@@ -147,6 +147,13 @@ def sensor_voltage_big(messages):
     return v * Unit.volt
 
 
+# 0 to 429496729.5 km
+def odometer(messages):
+    d = messages[0].data[2:]
+    v = bytes_to_int(d) / 10.0
+    return v * Unit.kilometer
+
+
 # 0 to 765 kPa
 def fuel_pressure(messages):
     d = messages[0].data[2:]
