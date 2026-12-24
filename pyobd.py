@@ -836,6 +836,21 @@ class MyApp(wx.App):
                             else:
                                 wx.PostEvent(self._notify_window, TestEvent([14, 2, "Incomplete"]))
 
+                        # status of the same tests in the current driving cycle
+                        cycle_supported = self.connection.connection.supports(obd.commands.STATUS_DRIVE_CYCLE)
+                        cycle = None
+                        if cycle_supported:
+                            cycle = self.connection.connection.query(obd.commands.STATUS_DRIVE_CYCLE).value
+                        for row, name in enumerate(TESTS):
+                            if not getattr(r.value, name).available:
+                                continue
+                            if not cycle_supported:
+                                wx.PostEvent(self._notify_window, TestEvent([row, 3, "Not supported"]))
+                            elif cycle != None:
+                                test = getattr(cycle, name)
+                                wx.PostEvent(self._notify_window, TestEvent([row, 3, "Enabled" if test.available else "Disabled"]))
+                                wx.PostEvent(self._notify_window, TestEvent([row, 4, "Complete" if test.complete else "Incomplete"]))
+
                         response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_1)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
@@ -2573,6 +2588,8 @@ class MyApp(wx.App):
         self.OBDTests.InsertColumn(0, "Description", width=300)
         self.OBDTests.InsertColumn(1, "Available")
         self.OBDTests.InsertColumn(2, "Complete")
+        self.OBDTests.InsertColumn(3, "This cycle", width=100)
+        self.OBDTests.InsertColumn(4, "Complete this cycle", width=140)
         self.nb.AddPage(self.OBDTests, "Tests")
 
 
@@ -2603,6 +2620,7 @@ class MyApp(wx.App):
         self.OBDTests.Append(["MISFIRE CYLINDER 10", "---", "---"])
         self.OBDTests.Append(["MISFIRE CYLINDER 11", "---", "---"])
         self.OBDTests.Append(["MISFIRE CYLINDER 12", "---", "---"])
+        self.clear_cycle_status()
 
 
 
@@ -2730,6 +2748,11 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
             self.sensor_control_off()
         else:
             self.status.SetItem(event.data[0], event.data[1], event.data[2])
+
+    def clear_cycle_status(self):
+        for row in range(len(TESTS)):
+            self.OBDTests.SetItem(row, 3, "---")
+            self.OBDTests.SetItem(row, 4, "---")
 
     def OnTests(self, event):
         self.OBDTests.SetItem(event.data[0], event.data[1], event.data[2])
@@ -2896,6 +2919,7 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         self.OBDTests.Append(["MISFIRE CYLINDER 10", "---", "---"])
         self.OBDTests.Append(["MISFIRE CYLINDER 11", "---", "---"])
         self.OBDTests.Append(["MISFIRE CYLINDER 12", "---", "---"])
+        self.clear_cycle_status()
         self.dtc.DeleteAllItems()
 
 
