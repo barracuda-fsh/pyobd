@@ -405,7 +405,7 @@ def parse_dtc(_bytes):
 
     dtc = ['P', 'C', 'B', 'U'][_bytes[0] >> 6]  # the last 2 bits of the first byte
     dtc += str((_bytes[0] >> 4) & 0b0011)  # the next pair of 2 bits. Mask off the bits we read above
-    dtc += bytes_to_hex(_bytes)[1:4]
+    dtc += bytes_to_hex(_bytes)[1:4].upper()  # the DTC table uses uppercase keys
 
     # pull a description if we have one
     return (dtc, DTC.get(dtc, ""))
