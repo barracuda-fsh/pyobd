@@ -949,8 +949,7 @@ class MyApp(wx.App):
 
                         #for i in range(0, app.sensors.GetItemCount()):
                         #    app.sensors.DeleteItem(0)
-                        counter = 0
-                        for sens in sensor_list:
+                        for counter, sens in enumerate(sensor_list):
                             r = self.connection.connection.query(sens[0])
                             if r.value == None and sens[0].command != b"0103":
                                 #reconnect()
@@ -969,8 +968,6 @@ class MyApp(wx.App):
                                 wx.PostEvent(self._notify_window, ResultEvent([counter, 2, str(r.value[0])]))
                             else:
                                 wx.PostEvent(self._notify_window, ResultEvent([counter, 2, str(r.value)]))
-
-                            counter = counter + 1
 
                 elif curstate == 3:  # show DTC tab
 
@@ -1043,8 +1040,7 @@ class MyApp(wx.App):
                                         wx.PostEvent(self._notify_window, FreezeframeResultEvent([counter, 2, str(r.value)]))
                                         counter = counter + 1
                     else:
-                        counter = 0
-                        for sens in freezeframe_list:
+                        for counter, sens in enumerate(freezeframe_list):
                             for command in obd.commands[2]:
                                 if command.command == sens[0]:
                                     r = self.connection.connection.query(command)
@@ -1052,7 +1048,6 @@ class MyApp(wx.App):
                                         #reconnect()
                                         continue
                                     freezeframe_list[counter] = [command.command, command.desc, str(r.value)]
-                                    counter = counter + 1
                         counter = 0
                         for sens in freezeframe_list:
                             wx.PostEvent(self._notify_window, FreezeframeResultEvent([counter, 0, sens[0]]))
