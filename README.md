@@ -271,6 +271,9 @@ pip3 install pyinstaller
 python3 -m PyInstaller --onefile -w -i pyobd.ico --add-data "pyobd.ico:." pyobd.py
 ```
 
+## UNITS:
+Choose **Metric** (the default) or **Imperial** in **Configure**. It applies to the Sensors, Freeze frame and Graph tabs, live and in a replay: km/h or mph, km or miles, °C or °F, kPa or psi, Pa or inches of water, g/s or lb/min, l/h or US gal/h. Disconnect first to change it. Recordings do not depend on this setting, so the same file can be replayed in either.
+
 ## RECORD AND REPLAY:
 **OBD-II > Record...** asks where to save the recording (a `.prec` file; the ending is added if you leave it out), connects with your Configure settings and reads every sensor the car answers, over and over, into that file (DTCs, freeze frame and VIN are read once at the start). The Sensors tab shows what is being recorded. Choose **Disconnect** to finish the file.
 

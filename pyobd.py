@@ -74,6 +74,7 @@ import obd
 #from obd import OBDStatus
 
 from obd.utils import OBDStatus
+from obd.UnitsAndScaling import to_imperial
 
 
 
@@ -136,6 +137,8 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
 
     return os.path.join(base_path, relative_path)
+
+UNITS = ["METRIC", "IMPERIAL"]  # as saved in the config file
 
 TESTS = ["MISFIRE_MONITORING",
     "FUEL_SYSTEM_MONITORING",
@@ -421,10 +424,11 @@ class MyApp(wx.App):
             ListCtrlAutoWidthMixin.__init__(self)
 
     class sensorProducer(threading.Thread):
-        def __init__(self, _notify_window, portName, SERTIMEOUT, RECONNATTEMPTS, BAUDRATE, FAST, _nb, mode="connect", datafile=None):
+        def __init__(self, _notify_window, portName, SERTIMEOUT, RECONNATTEMPTS, BAUDRATE, FAST, _nb, mode="connect", datafile=None, units="METRIC"):
             #from queue import Queue
             self.mode = mode  # "connect", "record" or "replay"
             self.datafile = datafile  # JSON file written by record / read by replay
+            self.units = units  # "METRIC" or "IMPERIAL"
             self.portName = portName
             self.RECONNATTEMPTS = RECONNATTEMPTS
             self.SERTIMEOUT = SERTIMEOUT
@@ -435,6 +439,13 @@ class MyApp(wx.App):
             self._nb = _nb
             threading.Thread.__init__(self)
             self.state = "started"
+
+        def query(self, command):
+            """ query the car; the value comes back in the units chosen in Configure """
+            r = self.connection.connection.query(command)
+            if self.units == "IMPERIAL":
+                r.value = to_imperial(r.value)
+            return r
 
         def initCommunication(self):
             try:
@@ -725,12 +736,12 @@ class MyApp(wx.App):
                             wx.PostEvent(self._notify_window, Graphs8ValueEvent([i, 1, command.desc]))
 
                 if curstate == 0:  # show status tab
-                    r = self.connection.connection.query(obd.commands.RPM)
+                    r = self.query(obd.commands.RPM)
                     if r.value == None:
                         reconnect()
                         continue
 
-                    r = self.connection.connection.query(obd.commands.ELM_VOLTAGE)
+                    r = self.query(obd.commands.ELM_VOLTAGE)
                     self.ELMvoltage = str(r.value)
                     wx.PostEvent(self._notify_window, StatusEvent([5, 1, str(self.ELMvoltage)]))
 
@@ -738,11 +749,11 @@ class MyApp(wx.App):
 
                 elif curstate == 1:  # show tests tab
                     try:
-                        r = self.connection.connection.query(obd.commands.RPM)
+                        r = self.query(obd.commands.RPM)
                         if r.value == None:
                             reconnect()
                             continue
-                        r = self.connection.connection.query(obd.commands[1][1])
+                        r = self.query(obd.commands[1][1])
                         if r.value == None:
                             # NOT SUPPORTED, so do nothing
                             continue
@@ -854,7 +865,7 @@ class MyApp(wx.App):
                         cycle_supported = self.connection.connection.supports(obd.commands.STATUS_DRIVE_CYCLE)
                         cycle = None
                         if cycle_supported:
-                            cycle = self.connection.connection.query(obd.commands.STATUS_DRIVE_CYCLE).value
+                            cycle = self.query(obd.commands.STATUS_DRIVE_CYCLE).value
                         for row, name in enumerate(TESTS):
                             if not getattr(r.value, name).available:
                                 continue
@@ -865,51 +876,51 @@ class MyApp(wx.App):
                                 wx.PostEvent(self._notify_window, TestEvent([row, 3, "Enabled" if test.available else "Disabled"]))
                                 wx.PostEvent(self._notify_window, TestEvent([row, 4, "Complete" if test.complete else "Incomplete"]))
 
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_1)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_1)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([15, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_2)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_2)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([16, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_3)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_3)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([17, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_4)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_4)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([18, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_5)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_5)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([19, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_6)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_6)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([20, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_7)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_7)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([21, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_8)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_8)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([22, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_9)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_9)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([23, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_10)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_10)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([24, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_11)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_11)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([25, 2, str(result)]))
-                        response = self.connection.connection.query(obd.commands.MONITOR_MISFIRE_CYLINDER_12)
+                        response = self.query(obd.commands.MONITOR_MISFIRE_CYLINDER_12)
                         if response.value != None:
                             result = response.value.MISFIRE_COUNT
                             wx.PostEvent(self._notify_window, TestEvent([26, 2, str(result)]))
@@ -937,7 +948,7 @@ class MyApp(wx.App):
                     """
 
                 elif curstate == 2:  # show sensor tab
-                    r = self.connection.connection.query(obd.commands.RPM)
+                    r = self.query(obd.commands.RPM)
                     if r.value == None:
                         reconnect()
                         continue
@@ -949,7 +960,7 @@ class MyApp(wx.App):
                         for command in obd.commands[1]:
                             if command:
                                 if command.command not in (b"0100", b"0120", b"0140", b"0160", b"0180", b"01A0"): #, b"0103", b"0141" #b"0101", b"0103", b"0102", b"011C", b"0151", b"0113"
-                                    r = self.connection.connection.query(command)
+                                    r = self.query(command)
                                     if r.value == None and command.command != b"0103":
                                         continue
                                     else:
@@ -968,7 +979,7 @@ class MyApp(wx.App):
                                         else:
                                             wx.PostEvent(self._notify_window, ResultEvent([counter, 2, str(r.value)]))
                                         counter = counter + 1
-                        #r = self.connection.connection.query(obd.commands.ELM_VOLTAGE)
+                        #r = self.query(obd.commands.ELM_VOLTAGE)
                         #sensor_list.append([obd.commands.ELM_VOLTAGE, obd.commands.ELM_VOLTAGE.desc, str(r.value)])
                         #wx.PostEvent(self._notify_window, InsertSensorRowEvent(counter))
                         #wx.PostEvent(self._notify_window, ResultEvent([counter, 0, str(obd.commands.ELM_VOLTAGE.command)]))
@@ -979,7 +990,7 @@ class MyApp(wx.App):
                         #for i in range(0, app.sensors.GetItemCount()):
                         #    app.sensors.DeleteItem(0)
                         for counter, sens in enumerate(sensor_list):
-                            r = self.connection.connection.query(sens[0])
+                            r = self.query(sens[0])
                             if r.value == None and sens[0].command != b"0103":
                                 #reconnect()
                                 continue
@@ -1000,13 +1011,13 @@ class MyApp(wx.App):
 
                 elif curstate == 3:  # show DTC tab
 
-                    r = self.connection.connection.query(obd.commands.RPM)
+                    r = self.query(obd.commands.RPM)
                     if r.value == None:
                         reconnect()
                         continue
 
                     if self._notify_window.ThreadControl == 1:  # clear DTC
-                        r = self.connection.connection.query(obd.commands["CLEAR_DTC"])
+                        r = self.query(obd.commands["CLEAR_DTC"])
 
                         if self._notify_window.ThreadControl == 666:  # before reset ThreadControl we must check if main thread did not want us to finish
                             break
@@ -1026,25 +1037,25 @@ class MyApp(wx.App):
                     if prevstate != 3:
 
                         wx.PostEvent(self._notify_window, DTCEvent(0))  # clear list
-                        r = self.connection.connection.query(obd.commands.GET_DTC)
+                        r = self.query(obd.commands.GET_DTC)
                         DTCCODES = []
                         print ("DTCCODES:",r.value)
                         if r.value != None:
                             for dtccode in r.value:
                                 DTCCODES.append((dtccode[0], "Active", dtccode[1]))
-                        r = self.connection.connection.query(obd.commands.GET_CURRENT_DTC)
+                        r = self.query(obd.commands.GET_CURRENT_DTC)
                         print ("PENDINGCODES:",r.value)
                         if r.value != None:
                             for dtccode in r.value:
                                 DTCCODES.append((dtccode[0], "Pending", dtccode[1]))
-                        r = self.connection.connection.query(obd.commands.FREEZE_DTC)
+                        r = self.query(obd.commands.FREEZE_DTC)
                         print ("FREEZECODES:",r.value)
                         if r.value != None:
                             dtccode = r.value
                             if "P0000" not in dtccode:
                                 DTCCODES.append((dtccode[0], "Freeze frame", dtccode[1]))
 
-                        r = self.connection.connection.query(obd.commands.GET_PERMANENT_DTC)
+                        r = self.query(obd.commands.GET_PERMANENT_DTC)
                         print ("PERMANENTCODES:",r.value)
                         if r.value != None:
                             for dtccode in r.value:
@@ -1058,7 +1069,7 @@ class MyApp(wx.App):
                             wx.PostEvent(self._notify_window, DTCEvent(["", "", "No DTC codes (codes cleared)"]))
 
                 elif curstate == 4:  # show freezeframe tab
-                    r = self.connection.connection.query(obd.commands.RPM)
+                    r = self.query(obd.commands.RPM)
                     if r.value == None:
                         reconnect()
                         continue
@@ -1069,7 +1080,7 @@ class MyApp(wx.App):
                         for command in obd.commands[2]:
                             if command:
                                 if command.command not in (b"020000" , b"020100", b"022000", b"024000", b"020300", b"020200", b"021C00", b"021300", b"024100", b"025100"):
-                                    r = self.connection.connection.query(command)
+                                    r = self.query(command)
                                     if r.value == None:
                                         continue
                                     else:
@@ -1083,7 +1094,7 @@ class MyApp(wx.App):
                         for counter, sens in enumerate(freezeframe_list):
                             for command in obd.commands[2]:
                                 if command and command.command == sens[0]:
-                                    r = self.connection.connection.query(command)
+                                    r = self.query(command)
                                     if r.value == None:
                                         #reconnect()
                                         continue
@@ -1116,7 +1127,7 @@ class MyApp(wx.App):
                         for command in obd.commands[1]:
                             if command:
                                 if command.command not in (b"0100" , b"0101", b"0120", b"0140", b"0160", b"0180", b"01A0", b"0103", b"0102", b"011C", b"0113", b"0141", b"0151"):
-                                    r = self.connection.connection.query(command)
+                                    r = self.query(command)
                                     if r.value == None:
                                         continue
                                     else:
@@ -1159,7 +1170,7 @@ class MyApp(wx.App):
                                 wx.PostEvent(self._notify_window, GraphValueEvent([0, 1, self.current_command.desc]))
                             else:
 
-                                r = self.connection.connection.query(self.current_command)
+                                r = self.query(self.current_command)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1239,7 +1250,7 @@ class MyApp(wx.App):
                         for command in obd.commands[1]:
                             if command:
                                 if command.command not in (b"0100" , b"0101", b"0120", b"0140", b"0160", b"0180", b"01A0", b"0103", b"0102", b"011C", b"0113", b"0141", b"0151"):
-                                    r = self.connection.connection.query(command)
+                                    r = self.query(command)
                                     if r.value == None:
                                         continue
                                     else:
@@ -1309,7 +1320,7 @@ class MyApp(wx.App):
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([0, 0, self.current_command1.command]))
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([0, 1, self.current_command1.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command1)
+                                r = self.query(self.current_command1)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1357,7 +1368,7 @@ class MyApp(wx.App):
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([1, 0, self.current_command2.command]))
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([1, 1, self.current_command2.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command2)
+                                r = self.query(self.current_command2)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1405,7 +1416,7 @@ class MyApp(wx.App):
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([2, 0, self.current_command3.command]))
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([2, 1, self.current_command3.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command3)
+                                r = self.query(self.current_command3)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1453,7 +1464,7 @@ class MyApp(wx.App):
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([3, 0, self.current_command4.command]))
                                 wx.PostEvent(self._notify_window, GraphsValueEvent([3, 1, self.current_command4.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command4)
+                                r = self.query(self.current_command4)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1575,7 +1586,7 @@ class MyApp(wx.App):
                                 if command.command not in (
                                 b"0100", b"0101", b"0120", b"0140", b"0160", b"0180", b"01A0", b"0103", b"0102", b"011C", b"0113", b"0141",
                                 b"0151"):
-                                    r = self.connection.connection.query(command)
+                                    r = self.query(command)
                                     if r.value == None:
                                         continue
                                     else:
@@ -1682,7 +1693,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([0, 0, self.current_command8_1.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([0, 1, self.current_command8_1.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_1)
+                                r = self.query(self.current_command8_1)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1731,7 +1742,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([1, 0, self.current_command8_2.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([1, 1, self.current_command8_2.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_2)
+                                r = self.query(self.current_command8_2)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1780,7 +1791,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([2, 0, self.current_command8_3.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([2, 1, self.current_command8_3.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_3)
+                                r = self.query(self.current_command8_3)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1829,7 +1840,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([3, 0, self.current_command8_4.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([3, 1, self.current_command8_4.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_4)
+                                r = self.query(self.current_command8_4)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1885,7 +1896,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([4, 0, self.current_command8_5.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([4, 1, self.current_command8_5.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_5)
+                                r = self.query(self.current_command8_5)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1936,7 +1947,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([5, 0, self.current_command8_6.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([5, 1, self.current_command8_6.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_6)
+                                r = self.query(self.current_command8_6)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -1987,7 +1998,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([6, 0, self.current_command8_7.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([6, 1, self.current_command8_7.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_7)
+                                r = self.query(self.current_command8_7)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -2036,7 +2047,7 @@ class MyApp(wx.App):
                                              Graphs8ValueEvent([7, 0, self.current_command8_8.command]))
                                 wx.PostEvent(self._notify_window, Graphs8ValueEvent([7, 1, self.current_command8_8.desc]))
                             else:
-                                r = self.connection.connection.query(self.current_command8_8)
+                                r = self.query(self.current_command8_8)
                                 if r.value == None:
                                     reconnect()
                                     continue
@@ -2147,7 +2158,7 @@ class MyApp(wx.App):
                         self.first_time_8graphs_plot = False
                         # time.sleep(0.2)
                 elif curstate == 8:
-                    r = self.connection.connection.query(obd.commands.RPM)
+                    r = self.query(obd.commands.RPM)
                     if r.value == None:
                         reconnect()
                         continue
@@ -2244,7 +2255,7 @@ class MyApp(wx.App):
                     for counter, command in enumerate(sensors):
                         if self._notify_window.ThreadControl == 666:
                             break
-                        r = conn.query(command)
+                        r = self.query(command)
                         responses[command] = r
                         try:
                             wx.PostEvent(self._notify_window, ResultEvent([counter, 2, self.format_sensor_value(command, r)]))
@@ -2631,6 +2642,10 @@ class MyApp(wx.App):
                 self.SERTIMEOUT = 5
                 self.BAUDRATE = "AUTO"
                 self.FAST = "FAST"
+        # not in config files written by older versions
+        self.UNITS = self.config.get("pyOBD", "UNITS", fallback="METRIC")
+        if self.UNITS not in UNITS:
+            self.UNITS = "METRIC"
 
         self.frame = wx.Frame(None, -1, "pyOBD-II ver. 1.21")
         ico = wx.Icon(resource_path('pyobd.ico'), wx.BITMAP_TYPE_ICO)
@@ -3425,7 +3440,7 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
                 self.senprod.stop()
         self.ThreadControl = 0
 
-        self.senprod = self.sensorProducer(self, self.COMPORT, self.SERTIMEOUT, self.RECONNATTEMPTS, self.BAUDRATE, self.FAST, self.nb, mode, datafile)
+        self.senprod = self.sensorProducer(self, self.COMPORT, self.SERTIMEOUT, self.RECONNATTEMPTS, self.BAUDRATE, self.FAST, self.nb, mode, datafile, self.UNITS)
         self.senprod.start()
 
         self.sensor_control_on()
@@ -3636,6 +3651,17 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         )
         sizer.Add(fb, 0)
 
+        ub = wx.RadioBox(
+            diag,
+            id,
+            "Units:",
+            choices=["Metric", "Imperial"],
+            style=wx.RA_SPECIFY_COLS,
+            majorDimension=2
+        )
+        ub.SetSelection(UNITS.index(self.UNITS))
+        sizer.Add(ub, 0)
+
         timeoutPanel = wx.Panel(diag, -1)
         timeoutCtrl = wx.TextCtrl(timeoutPanel, -1, '', pos=(140, 0), size=(40, 25))
         timeoutStatic = wx.StaticText(timeoutPanel, -1, 'Timeout:', pos=(3, 5), size=(140, 20))
@@ -3652,6 +3678,9 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         # set actual serial port choice
         if (self.COMPORT != 0) and (self.COMPORT in ports):
             rb.SetSelection(ports.index(self.COMPORT))
+        elif self.COMPORT:  # a Wi-Fi address, or a port that is not plugged in now
+            rb.SetStringSelection("MANUAL")
+            manualCtrl.SetValue(self.COMPORT)
         baudrates = ['AUTO', "38400", "9600",  "115200", "57600", "19200", "14400", "3000000", "2000000", "1000000", "250000", "230400", "128000", "500000", "460800", "500000", "576000", "921600", "1000000", "1152000", "1500000", "2000000", "2500000", "3000000", "3500000", "4000000"]
         if (self.BAUDRATE != 0) and (self.BAUDRATE in baudrates):
             brb.SetSelection(baudrates.index(self.BAUDRATE))
@@ -3669,7 +3698,7 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         sizer.Add(box, 0)
         diag.SetSizer(sizer)
         diag.SetAutoLayout(True)
-        sizer.Fit(diag)
+        UpdateManualPanel()  # show the address if MANUAL is selected
         r = diag.ShowModal()
         if r == wx.ID_OK:
 
@@ -3694,6 +3723,9 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
 
             self.FAST = ["FAST","NORMAL"][fb.GetSelection()]
             self.config.set("pyOBD", "FAST", self.FAST)
+
+            self.UNITS = UNITS[ub.GetSelection()]
+            self.config.set("pyOBD", "UNITS", self.UNITS)
 
             # set and save SERTIMEOUT
             self.SERTIMEOUT = timeoutCtrl.GetValue()
