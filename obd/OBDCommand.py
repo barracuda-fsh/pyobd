@@ -78,7 +78,7 @@ class OBDCommand:
     @property
     def pid(self):
         if len(self.command) > 2 and isHex(self.command.decode()):
-            return int(self.command[2:], 16)
+            return int(self.command[2:4], 16)  # mode 02 commands end with a frame number
         else:
             return None
 

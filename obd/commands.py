@@ -156,11 +156,15 @@ __mode1__ = [
 __mode2__ = []
 for c in __mode1__:
     c = c.clone()
-    c.command = b"02" + c.command[2:]  # change the mode: 0100 ---> 0200
+    c.command = b"02" + c.command[2:] + b"00"  # change the mode and request frame 00: 0105 ---> 020500
     c.name = "DTC_" + c.name
     c.desc = "DTC " + c.desc
     if c.decode == pid:
         c.decode = drop  # Never send mode 02 pid requests (use mode 01 instead)
+    else:
+        c.decode = freeze_frame(c.decode)
+    if c.bytes > 0:
+        c.bytes += 1  # the frame number
     __mode2__.append(c)
 
 __mode3__ = [

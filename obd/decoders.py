@@ -62,6 +62,16 @@ def noop(messages):
     return messages[0].data
 
 
+# mode 02 responses have a frame number between the PID and the data
+def freeze_frame(decoder):
+    """ wraps a mode 01 decoder, to use it with mode 02 responses """
+    def decode(messages):
+        for m in messages:
+            m.data = m.data[:2] + m.data[3:]
+        return decoder(messages)
+    return decode
+
+
 # hex in, bitstring out
 def pid(messages):
     d = messages[0].data[2:]

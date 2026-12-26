@@ -1052,7 +1052,7 @@ class MyApp(wx.App):
                         first_time_freezeframe = False
                         for command in obd.commands[2]:
                             if command:
-                                if command.command not in (b"0200" , b"0201", b"0220", b"0240", b"0203", b"0202", b"021C", b"0213", b"0241", b"0251"):
+                                if command.command not in (b"020000" , b"020100", b"022000", b"024000", b"020300", b"020200", b"021C00", b"021300", b"024100", b"025100"):
                                     r = self.connection.connection.query(command)
                                     if r.value == None:
                                         continue
