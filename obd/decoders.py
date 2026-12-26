@@ -506,6 +506,21 @@ def monitor(messages):
     return mon
 
 
+def calibration_id(messages):
+    """ Returns the first calibration ID. Each one has 16 characters, padded with 00. """
+    d = messages[0].data[2:]
+
+    # only CAN responses have an item count before the IDs
+    if messages[0].can:
+        d = d[1:]
+
+    if not d:
+        logger.debug("Invalid calibration ID. Discarding...")
+        return None
+
+    return d[:16].strip(b'\x00 ')
+
+
 def encoded_string(length):
     """ Extract an encoded string from multi-part messages """
     return functools.partial(decode_encoded_string, length=length)
