@@ -93,7 +93,7 @@ Run the executable or the script, connect the ELM327 to the computer and the car
 
 The data will display once you are connected, although most of the sensors display data only when the engine is running. If you connected and then turn the engine on, you have to wait a bit so that the program reconnects.
 
-The program was made with ease of use in mind. With it you can view TESTS data, SENSORS data, FREEZE FRAME data, display and clear the TROUBLE CODES and view live GRAPHS. Currently it only displays live data - no recording and replay is possible.
+The program was made with ease of use in mind. With it you can view TESTS data, SENSORS data, FREEZE FRAME data, display and clear the TROUBLE CODES and view live GRAPHS. You can also record all sensors to a file and replay them later without a car (see RECORD AND REPLAY below).
 
 **NOTE: The program only displays the engine data, not airbags, ABS and body control systems. Even if your adapter supports that, you will need a more specialized program for that.**
  
@@ -271,6 +271,12 @@ pip3 install pyinstaller
 python3 -m PyInstaller --onefile -w -i pyobd.ico --add-data "pyobd.ico:." pyobd.py
 ```
 
+## RECORD AND REPLAY:
+**OBD-II > Record...** asks where to save the recording (a `.prec` file; the ending is added if you leave it out), connects with your Configure settings and reads every sensor the car answers, over and over, into that file (DTCs, freeze frame and VIN are read once at the start). The Sensors tab shows what is being recorded. Choose **Disconnect** to finish the file.
+
+**OBD-II > Replay...** lets you pick a `.prec` recording and plays it back as if a car were connected: Status, Tests, Sensors, Trouble codes, Freeze frame and all Graph tabs work, but only with the sensors in the file. Frames play at the recorded speed (never faster than 10 per second). After the last frame the replay stops and disconnects; choose **Disconnect** to stop earlier. Clear DTC is disabled.
+
+A recording cut short (crash, power loss) can still be replayed. Recordings store the raw ECU answers, so they decode exactly like live data.
+
 ## TO-DO LIST:
-### Adding sensor data recording and replay feature.</br>
 ![ELM327](/elm327.jpg)

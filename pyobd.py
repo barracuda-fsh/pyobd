@@ -51,6 +51,7 @@ import traceback
 import wx
 #import pdb
 import obd_io  # OBD2 funcs
+import obd_record  # sensor recording and replay
 import os  # os.environ
 #import decimal
 #import glob
@@ -91,6 +92,11 @@ ID_DISCONNECT = 507
 ID_HELP_ABOUT = 508
 ID_HELP_VISIT = 509
 ID_HELP_ORDER = 510
+ID_RECORD = 511
+# sensor recordings (JSON inside, see obd_record.py)
+RECORDING_EXT = ".prec"
+RECORDING_WILDCARD = "pyOBD recording (*.prec)|*.prec|All files (*.*)|*.*"
+ID_REPLAY = 512
 
 # Define notification event for sensor result window
 EVT_RESULT_ID = 1000
@@ -415,8 +421,10 @@ class MyApp(wx.App):
             ListCtrlAutoWidthMixin.__init__(self)
 
     class sensorProducer(threading.Thread):
-        def __init__(self, _notify_window, portName, SERTIMEOUT, RECONNATTEMPTS, BAUDRATE, FAST, _nb):
+        def __init__(self, _notify_window, portName, SERTIMEOUT, RECONNATTEMPTS, BAUDRATE, FAST, _nb, mode="connect", datafile=None):
             #from queue import Queue
+            self.mode = mode  # "connect", "record" or "replay"
+            self.datafile = datafile  # JSON file written by record / read by replay
             self.portName = portName
             self.RECONNATTEMPTS = RECONNATTEMPTS
             self.SERTIMEOUT = SERTIMEOUT
@@ -434,7 +442,10 @@ class MyApp(wx.App):
             except:
                 pass
             wx.PostEvent(self._notify_window, StatusEvent([0, 1, "Connecting...."]))
-            self.connection = obd_io.OBDConnection(self.portName, self._notify_window, self.baudrate, self.SERTIMEOUT,self.RECONNATTEMPTS, self.FAST)
+            if self.mode == "replay":
+                self.connection = obd_record.ReplayConnection(self.datafile)
+            else:
+                self.connection = obd_io.OBDConnection(self.portName, self._notify_window, self.baudrate, self.SERTIMEOUT,self.RECONNATTEMPTS, self.FAST)
             if self.connection.connection.status() != 'Car Connected':  # Cant open serial port
                 print(self.connection.connection.status())
                 #wx.PostEvent(self._notify_window, StatusEvent([666]))  # signal apl, that communication was disconnected
@@ -483,6 +494,10 @@ class MyApp(wx.App):
 
             self.baudrate = self.connection.connection.interface.baudrate()
             self.portName = self.connection.connection.port_name()
+
+            if self.mode == "record":
+                self.run_record()
+                return None
 
             prevstate = -1
             curstate = -1
@@ -564,6 +579,8 @@ class MyApp(wx.App):
 
             init_all_graphs()
             def reconnect():
+                if self.mode == "replay":  # a recording has nothing to reconnect to; just skip this frame
+                    return
                 init_all_graphs()
                 try:
                     if self.initCommunication() != "OK":
@@ -574,6 +591,13 @@ class MyApp(wx.App):
 
             while self._notify_window.ThreadControl != 666:
                 print (self._notify_window.ThreadControl)
+                if self.mode == "replay":  # one pass of this loop = one recorded frame
+                    if not self.connection.connection.next_frame():
+                        print("Replay finished.")
+                        wx.PostEvent(self._notify_window, DebugEvent([1, "Replay finished: " + str(self.datafile)]))
+                        break  # end of recording: stop and disconnect
+                    frame_no, frame_total, frame_t = self.connection.connection.position()
+                    wx.PostEvent(self._notify_window, StatusEvent([0, 1, "Replaying frame %d/%d (%.1f s)" % (frame_no, frame_total, frame_t)]))
                 if self.connection.connection.status() != OBDStatus.CAR_CONNECTED:
                     reconnect()
                     continue
@@ -2145,6 +2169,91 @@ class MyApp(wx.App):
                 self.off(i)
         """
 
+        def format_sensor_value(self, command, r):
+            """ text for the Sensors tab value column (same as the live view) """
+            if r.value is None:
+                return ""
+            if command.command == b"0101" or command.command == b"0141":
+                return ("MIL ON: " + str(r.value.MIL) + ", DTC Count: " + str(r.value.DTC_count) +
+                        ", Ignition type: " + str(r.value.ignition_type) +
+                        ", Misfire monitoring complete: " + str(r.value.MISFIRE_MONITORING.complete))
+            if command.command == b"0113":
+                return ("Bank1S1: " + str(r.value[1][0]) + ", Bank1S2: " + str(r.value[1][1]) +
+                        ", Bank1S3: " + str(r.value[1][2]) + ", Bank1S4: " + str(r.value[1][3]) +
+                        " Bank2S1: " + str(r.value[2][0]) + ", Bank2S2: " + str(r.value[2][1]) +
+                        ", Bank2S3: " + str(r.value[2][2]) + ", Bank2S4: " + str(r.value[2][3]))
+            if command.command == b"0103":
+                return str(r.value[0])
+            return str(r.value)
+
+        def run_record(self):
+            """ RECORD mode: poll every sensor the car answers, write each pass as a frame
+                to self.datafile, until Disconnect. The Sensors tab shows the live values. """
+            info = {
+                "protocol": str(self.protocol),
+                "port": str(self.portName),
+                "baudrate": self.baudrate,
+                "elm_version": str(self.ELMver),
+            }
+            try:
+                recorder = obd_record.SensorRecorder(self.datafile, info)
+            except OSError as e:
+                wx.PostEvent(self._notify_window, DebugEvent([1, "Can't write recording: " + str(e)]))
+                self.state = "finished"
+                self.stop()
+                return
+            try:
+                conn = self.connection.connection
+                wx.PostEvent(self._notify_window, StatusEvent([0, 1, "Recording: reading DTCs and freeze frame..."]))
+                for command in obd_record.static_commands():
+                    if self._notify_window.ThreadControl == 666:
+                        break
+                    recorder.add_static(command, conn.query(command))
+
+                wx.PostEvent(self._notify_window, StatusEvent([0, 1, "Recording: finding sensors..."]))
+                sensors = obd_record.find_sensors(conn) if self._notify_window.ThreadControl != 666 else []
+                for counter, command in enumerate(sensors):
+                    wx.PostEvent(self._notify_window, InsertSensorRowEvent(counter))
+                    wx.PostEvent(self._notify_window, ResultEvent([counter, 0, command.command]))
+                    wx.PostEvent(self._notify_window, ResultEvent([counter, 1, str(command.desc)]))
+
+                while self._notify_window.ThreadControl != 666 and sensors:
+                    if conn.status() != OBDStatus.CAR_CONNECTED:
+                        wx.PostEvent(self._notify_window, StatusEvent([0, 1, "Recording: connection lost, reconnecting..."]))
+                        try:
+                            if self.initCommunication() != "OK":
+                                break
+                        except Exception as e:
+                            print(f"Reconnect failed with exception: {e}")
+                            break
+                        conn = self.connection.connection
+                        continue
+                    pass_start = time.time()
+                    responses = {}
+                    for counter, command in enumerate(sensors):
+                        if self._notify_window.ThreadControl == 666:
+                            break
+                        r = conn.query(command)
+                        responses[command] = r
+                        try:
+                            wx.PostEvent(self._notify_window, ResultEvent([counter, 2, self.format_sensor_value(command, r)]))
+                        except Exception:
+                            traceback.print_exc()
+                    else:  # only complete passes become frames
+                        recorder.add_frame(responses, pass_start)
+                        wx.PostEvent(self._notify_window, StatusEvent([0, 1, "Recording: %d frames" % recorder.frame_count]))
+                        took = time.time() - pass_start
+                        if took < 0.1:  # an emulator answers instantly; don't write thousands of frames a minute
+                            time.sleep(0.1 - took)
+            except Exception:
+                traceback.print_exc()
+            finally:
+                recorder.close()
+                wx.PostEvent(self._notify_window, DebugEvent([1, "Recording saved: %s (%d frames)" % (self.datafile, recorder.frame_count)]))
+                print("Recording saved: %s (%d frames)" % (self.datafile, recorder.frame_count))
+            self.state = "finished"
+            self.stop()
+
         def stop(self):
             #self._notify_window.ThreadControl = 666
 
@@ -2169,6 +2278,8 @@ class MyApp(wx.App):
     def sensor_control_on(self):  # after connection enable few buttons
         self.settingmenu.Enable(ID_CONFIG, False)
         self.settingmenu.Enable(ID_RESET, False)
+        self.settingmenu.Enable(ID_RECORD, False)
+        self.settingmenu.Enable(ID_REPLAY, False)
         self.settingmenu.Enable(ID_DISCONNECT, True)
         self.dtcmenu.Enable(ID_GETC, True)
         self.dtcmenu.Enable(ID_CLEAR, True)
@@ -2198,6 +2309,8 @@ class MyApp(wx.App):
         self.settingmenu.Enable(ID_DISCONNECT, False)
         self.settingmenu.Enable(ID_CONFIG, True)
         self.settingmenu.Enable(ID_RESET, True)
+        self.settingmenu.Enable(ID_RECORD, True)
+        self.settingmenu.Enable(ID_REPLAY, True)
         self.GetDTCButton.Enable(False)
         self.ClearDTCButton.Enable(False)
         # http://pyserial.sourceforge.net/                                                    empty function
@@ -2632,6 +2745,8 @@ class MyApp(wx.App):
         self.settingmenu = wx.Menu()
         self.settingmenu.Append(ID_CONFIG, "Configure", " Configure pyOBD")
         self.settingmenu.Append(ID_RESET, "Connect", " Reopen and connect to device")
+        self.settingmenu.Append(ID_RECORD, "Record...", " Connect and record all sensors to a JSON file until Disconnect")
+        self.settingmenu.Append(ID_REPLAY, "Replay...", " Play back a recorded JSON file instead of a car")
         self.settingmenu.Append(ID_DISCONNECT, "Disconnect", "Close connection to device")
 
         self.dtcmenu = wx.Menu()
@@ -2659,6 +2774,8 @@ class MyApp(wx.App):
         self.frame.Bind(wx.EVT_MENU, self.QueryClear, id=ID_CLEAR)
         self.frame.Bind(wx.EVT_MENU, self.Configure, id=ID_CONFIG)
         self.frame.Bind(wx.EVT_MENU, self.OpenPort, id=ID_RESET)
+        self.frame.Bind(wx.EVT_MENU, self.OnRecord, id=ID_RECORD)
+        self.frame.Bind(wx.EVT_MENU, self.OnReplay, id=ID_REPLAY)
         self.frame.Bind(wx.EVT_MENU, self.OnDisconnect, id=ID_DISCONNECT)
         self.frame.Bind(wx.EVT_MENU, self.GetDTC, id=ID_GETC)
         self.frame.Bind(wx.EVT_MENU, self.CodeLookup, id=ID_LOOK)
@@ -3295,17 +3412,55 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
 
 
 
-    def OpenPort(self, e):
+    def OpenPort(self, e, mode="connect", datafile=None):
         print("Open port event.")
         if self.senprod:
             if self.senprod.is_alive():  # signal current producers to finish
                 self.senprod.stop()
         self.ThreadControl = 0
 
-        self.senprod = self.sensorProducer(self, self.COMPORT, self.SERTIMEOUT, self.RECONNATTEMPTS, self.BAUDRATE, self.FAST, self.nb)
+        self.senprod = self.sensorProducer(self, self.COMPORT, self.SERTIMEOUT, self.RECONNATTEMPTS, self.BAUDRATE, self.FAST, self.nb, mode, datafile)
         self.senprod.start()
 
         self.sensor_control_on()
+        if mode != "connect":  # nothing to clear on a recording, and a recording run only reads sensors
+            self.dtcmenu.Enable(ID_CLEAR, False)
+            self.ClearDTCButton.Enable(False)
+        if mode == "record":
+            self.dtcmenu.Enable(ID_GETC, False)
+            self.GetDTCButton.Enable(False)
+            self.nb.SetSelection(2)  # Sensors tab shows what is being recorded
+
+    def OnRecord(self, e):
+        default = "pyobd-record-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + RECORDING_EXT
+        with wx.FileDialog(self.frame, "Record sensors to", defaultFile=default,
+                           wildcard=RECORDING_WILDCARD,
+                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            path = dlg.GetPath()
+        if not path.lower().endswith(RECORDING_EXT):  # typed a name without the ending
+            path += RECORDING_EXT
+            if os.path.exists(path) and wx.MessageBox(path + " already exists. Replace it?", "Record",
+                                                      wx.YES_NO | wx.ICON_QUESTION, self.frame) != wx.YES:
+                return
+        self.TraceDebug(1, "Recording to " + path)
+        self.OpenPort(e, "record", path)
+
+    def OnReplay(self, e):
+        with wx.FileDialog(self.frame, "Replay recording",
+                           wildcard=RECORDING_WILDCARD,
+                           style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dlg:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            path = dlg.GetPath()
+        try:
+            obd_record.load_recording(path)  # check it before starting
+        except Exception as ex:
+            wx.MessageBox(str(ex), "Can't replay this file", wx.OK | wx.ICON_ERROR, self.frame)
+            return
+        self.TraceDebug(1, "Replaying " + path)
+        self.OpenPort(e, "replay", path)
 
     def GetDTC(self, e):
         self.nb.SetSelection(3)
