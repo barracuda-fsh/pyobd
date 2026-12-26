@@ -1005,12 +1005,17 @@ class MyApp(wx.App):
                         if r.value != None:
                             for dtccode in r.value:
                                 DTCCODES.append((dtccode[0], "Active", dtccode[1]))
+                        r = self.connection.connection.query(obd.commands.GET_CURRENT_DTC)
+                        print ("PENDINGCODES:",r.value)
+                        if r.value != None:
+                            for dtccode in r.value:
+                                DTCCODES.append((dtccode[0], "Pending", dtccode[1]))
                         r = self.connection.connection.query(obd.commands.FREEZE_DTC)
                         print ("FREEZECODES:",r.value)
                         if r.value != None:
                             dtccode = r.value
                             if "P0000" not in dtccode:
-                                DTCCODES.append((dtccode[0], "Passive", dtccode[1]))
+                                DTCCODES.append((dtccode[0], "Freeze frame", dtccode[1]))
 
                         print ("DTCcodes and FREEZEcodes:", DTCCODES)
                         if len(DTCCODES) > 0:
