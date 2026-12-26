@@ -303,7 +303,7 @@ class ELM327:
             print("Failed to retrieve current protocol")
             # return False  -- Try one by one !!
 
-        p = r[0]  # grab the first (and only) line returned
+        p = r[0] if r else ""  # grab the first (and only) line returned, if any
         # suppress any "automatic" prefix
         p = p[1:] if (len(p) > 1 and p.startswith("A")) else p
 
