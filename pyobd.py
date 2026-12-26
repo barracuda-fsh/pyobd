@@ -634,8 +634,9 @@ class MyApp(wx.App):
                                       (self.first_time_graph_plot)
                                       ]))
                     self.first_time_graph_plot = False
-                    wx.PostEvent(self._notify_window, GraphValueEvent([0, 0, self.current_command.command]))
-                    wx.PostEvent(self._notify_window, GraphValueEvent([0, 1, self.current_command.desc]))
+                    if self.current_command != None:  # nothing selected in the combo box
+                        wx.PostEvent(self._notify_window, GraphValueEvent([0, 0, self.current_command.command]))
+                        wx.PostEvent(self._notify_window, GraphValueEvent([0, 1, self.current_command.desc]))
 
 
 
@@ -660,17 +661,11 @@ class MyApp(wx.App):
                          (self.graph_x_vals4, self.graph_y_vals4, self.unit4, desc4, self.graph_counter4),
                          (self.first_time_graphs_plot)
                          ]))
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([0, 0, self.current_command1.command]))
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([0, 1, self.current_command1.desc]))
-
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([1, 0, self.current_command2.command]))
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([1, 1, self.current_command2.desc]))
-
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([2, 0, self.current_command3.command]))
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([2, 1, self.current_command3.desc]))
-
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([3, 0, self.current_command4.command]))
-                    wx.PostEvent(self._notify_window, GraphsValueEvent([3, 1, self.current_command4.desc]))
+                    commands = (self.current_command1, self.current_command2, self.current_command3, self.current_command4)
+                    for i, command in enumerate(commands):
+                        if command != None:  # nothing selected in the combo box
+                            wx.PostEvent(self._notify_window, GraphsValueEvent([i, 0, command.command]))
+                            wx.PostEvent(self._notify_window, GraphsValueEvent([i, 1, command.desc]))
 
                 if curstate != 7 and self.graph_counter8_1 != 0:
                     self.graph_x_vals8_1 = np.array([])
@@ -710,29 +705,12 @@ class MyApp(wx.App):
                          (self.graph_x_vals8_8, self.graph_y_vals8_8, self.unit8_8, desc8_8, self.graph_counter8_8),
                          (self.first_time_graphs8_plot)
                          ]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([0, 0, self.current_command8_1.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([0, 1, self.current_command8_1.desc]))
-
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([1, 0, self.current_command8_2.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([1, 1, self.current_command8_2.desc]))
-
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([2, 0, self.current_command8_3.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([2, 1, self.current_command8_3.desc]))
-
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([3, 0, self.current_command8_4.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([3, 1, self.current_command8_4.desc]))
-
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([4, 0, self.current_command8_5.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([4, 1, self.current_command8_5.desc]))
-
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([5, 0, self.current_command8_6.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([5, 1, self.current_command8_6.desc]))
-
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([6, 0, self.current_command8_7.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([6, 1, self.current_command8_7.desc]))
-
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([7, 0, self.current_command8_8.command]))
-                    wx.PostEvent(self._notify_window, Graphs8ValueEvent([7, 1, self.current_command8_8.desc]))
+                    commands = (self.current_command8_1, self.current_command8_2, self.current_command8_3, self.current_command8_4,
+                                self.current_command8_5, self.current_command8_6, self.current_command8_7, self.current_command8_8)
+                    for i, command in enumerate(commands):
+                        if command != None:  # nothing selected in the combo box
+                            wx.PostEvent(self._notify_window, Graphs8ValueEvent([i, 0, command.command]))
+                            wx.PostEvent(self._notify_window, Graphs8ValueEvent([i, 1, command.desc]))
 
                 if curstate == 0:  # show status tab
                     r = self.connection.connection.query(obd.commands.RPM)
@@ -2862,25 +2840,25 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         self.freezeframe.InsertItem(counter, "")
 
     def BuildComboBoxGraph(self, event):
-        self.combobox = wx.ComboBox(self.graph_panel, choices=event.data, pos=(0, 65))
+        self.combobox = wx.ComboBox(self.graph_panel, choices=event.data, pos=(0, 65), style=wx.CB_READONLY)
         self.build_combobox_graph_event_finished=True
 
     def BuildComboBoxGraphs(self, event):
-        self.combobox1 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(0, 140))
-        self.combobox2 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(0, 190))
-        self.combobox3 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(330, 140))
-        self.combobox4 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(330, 190))
+        self.combobox1 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(0, 140), style=wx.CB_READONLY)
+        self.combobox2 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(0, 190), style=wx.CB_READONLY)
+        self.combobox3 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(330, 140), style=wx.CB_READONLY)
+        self.combobox4 = wx.ComboBox(self.graphs_panel, choices=event.data, pos=(330, 190), style=wx.CB_READONLY)
         self.build_combobox_graphs_event_finished=True
 
     def BuildComboBoxGraphs8(self, event):
-        self.combobox8_1 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(0, 240))
-        self.combobox8_2 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(0, 290))
-        self.combobox8_3 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(330, 240))
-        self.combobox8_4 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(330, 290))
-        self.combobox8_5 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(660, 240))
-        self.combobox8_6 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(660, 290))
-        self.combobox8_7 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(990, 240))
-        self.combobox8_8 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(990, 290))
+        self.combobox8_1 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(0, 240), style=wx.CB_READONLY)
+        self.combobox8_2 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(0, 290), style=wx.CB_READONLY)
+        self.combobox8_3 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(330, 240), style=wx.CB_READONLY)
+        self.combobox8_4 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(330, 290), style=wx.CB_READONLY)
+        self.combobox8_5 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(660, 240), style=wx.CB_READONLY)
+        self.combobox8_6 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(660, 290), style=wx.CB_READONLY)
+        self.combobox8_7 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(990, 240), style=wx.CB_READONLY)
+        self.combobox8_8 = wx.ComboBox(self.graphs8_panel, choices=event.data, pos=(990, 290), style=wx.CB_READONLY)
         self.build_combobox_graphs8_event_finished=True
 
     def DestroyComboBox(self, event):
