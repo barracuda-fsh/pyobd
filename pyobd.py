@@ -475,6 +475,18 @@ class MyApp(wx.App):
                 except:
                     pass
                     #traceback.print_exc()
+                try:
+                    r = self.connection.connection.query(obd.commands.CALIBRATION_ID)
+                    if r.value:
+                        wx.PostEvent(self._notify_window, StatusEvent([6, 1, r.value.decode()]))
+                except Exception:
+                    traceback.print_exc()
+                try:
+                    r = self.connection.connection.query(obd.commands.CVN)
+                    if r.value:
+                        wx.PostEvent(self._notify_window, StatusEvent([7, 1, r.value.upper()]))
+                except Exception:
+                    traceback.print_exc()
 
                 return "OK"
 
@@ -2647,6 +2659,8 @@ class MyApp(wx.App):
         self.status.Append(["COM port", "----"])
         self.status.Append(["VIN number", "----"])
         self.status.Append(["ELM voltage", "----"])
+        self.status.Append(["Calibration ID", "----"])
+        self.status.Append(["CVN", "----"])
 
         self.nb.AddPage(self.status, "Status")
 
