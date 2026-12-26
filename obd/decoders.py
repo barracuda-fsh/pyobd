@@ -362,9 +362,12 @@ def air_status(messages):
 
     status = None
     if bits.num_set() == 1:
-        status = AIR_STATUS[7 - bits[0:8].index(True)]
+        if 7 - bits[0:8].index(True) < len(AIR_STATUS):
+            status = AIR_STATUS[7 - bits[0:8].index(True)]
+        else:
+            logger.debug("Invalid response for air status (high bits set)")
     else:
-        logger.debug("Invalid response for fuel status (multiple/no bits set)")
+        logger.debug("Invalid response for air status (multiple/no bits set)")
 
     return status
 
