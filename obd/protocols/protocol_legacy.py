@@ -94,6 +94,11 @@ class LegacyProtocol(Protocol):
                 logger.debug("Recieved frames from multiple commands")
                 return False
 
+        if mode == 0x7F:
+            # negative response: its bytes are not data
+            logger.debug("Dropped negative response")
+            return False
+
         # legacy protocols have different re-assembly
         # procedures for different Modes
 

@@ -1017,6 +1017,12 @@ class MyApp(wx.App):
                             if "P0000" not in dtccode:
                                 DTCCODES.append((dtccode[0], "Freeze frame", dtccode[1]))
 
+                        r = self.connection.connection.query(obd.commands.GET_PERMANENT_DTC)
+                        print ("PERMANENTCODES:",r.value)
+                        if r.value != None:
+                            for dtccode in r.value:
+                                DTCCODES.append((dtccode[0], "Permanent", dtccode[1]))
+
                         print ("DTCcodes and FREEZEcodes:", DTCCODES)
                         if len(DTCCODES) > 0:
                             for dtccode in DTCCODES:
@@ -3463,6 +3469,7 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         sizer.Add(wx.StaticText(diag, -1, "Are you sure you wish to"), 0)
         sizer.Add(wx.StaticText(diag, -1, "clear all DTC codes and "), 0)
         sizer.Add(wx.StaticText(diag, -1, "freeze frame data?      "), 0)
+        sizer.Add(wx.StaticText(diag, -1, "Permanent codes stay until the car confirms the repair."), 0)
         box = wx.BoxSizer(wx.HORIZONTAL)
         box.Add(wx.Button(diag, wx.ID_OK, "Ok"), 0)
         box.Add(wx.Button(diag, wx.ID_CANCEL, "Cancel"), 0)
