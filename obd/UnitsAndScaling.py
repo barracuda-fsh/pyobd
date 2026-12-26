@@ -41,6 +41,32 @@ Unit.define("percent = 1e-2 ratio = %")
 Unit.define("gps = gram / second = GPS = grams_per_second")
 Unit.define("lph = liter / hour = LPH = liters_per_hour")
 Unit.define("ppm = count / 1000000 = PPM = parts_per_million")
+Unit.define("pounds_per_minute = pound / minute")
+Unit.define("gallons_per_hour = gallon / hour")  # US gallons
+Unit.define("inches_H2O = 249.08891 pascal")
+
+# metric unit used by the decoders -> (imperial unit, decimals to keep)
+IMPERIAL_UNITS = {
+    Unit.kph: (Unit.mph, 2),
+    Unit.kilometer: (Unit.mile, 2),
+    Unit.celsius: (Unit.degF, 2),
+    Unit.kilopascal: (Unit.psi, 2),
+    Unit.pascal: (Unit.inches_H2O, 3),
+    Unit.gps: (Unit.pounds_per_minute, 3),
+    Unit.lph: (Unit.gallons_per_hour, 3),
+}
+
+
+def to_imperial(value):
+    """
+    Converts a decoded metric value to imperial units for display.
+    Everything without an imperial equivalent (%, rpm, volts, text...)
+    is returned unchanged.
+    """
+    if not isinstance(value, Unit.Quantity) or value.units not in IMPERIAL_UNITS:
+        return value
+    unit, decimals = IMPERIAL_UNITS[value.units]
+    return Unit.Quantity(round(value.to(unit).magnitude, decimals), unit)
 
 
 class UAS:
