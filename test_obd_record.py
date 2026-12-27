@@ -4,7 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from obd_record import FORMAT_NAME, export_csv
+import obd
+from obd_record import FORMAT_NAME, csv_value, decode_messages, export_csv
 
 
 def reading(data):
@@ -35,7 +36,22 @@ class TestExport(unittest.TestCase):
                                   "RPM [revolutions_per_minute]", "FUEL_STATUS"])
         self.assertEqual(first, ["0", "0.0", "", ""])
         self.assertEqual(second[:3], ["0.625", "36.0", "1000.25"])
-        self.assertIn(",", second[3])
+        self.assertEqual(second[3], "Open loop due to insufficient engine temperature")
+
+    def test_readable_text(self):
+        for name, data, expected in [
+            ("STATUS", "410183076500", "MIL ON: True, DTC Count: 3, Ignition type: spark, "
+                                       "Misfire monitoring complete: True"),
+            ("FUEL_STATUS", "41030201", "Closed loop, using oxygen sensor feedback to determine fuel mix; "
+                                        "Open loop due to insufficient engine temperature"),
+            ("O2_SENSORS", "411303", "B1S1, B1S2"),
+            ("O2_SENSORS", "411391", "B1S1, B2S1, B2S4"),
+            ("O2_SENSORS", "411300", "none"),
+            ("O2_SENSORS_ALT", "411d87", "B1S1, B1S2, B2S1, B4S2"),
+        ]:
+            with self.subTest(name=name, data=data):
+                value = obd.commands[name](decode_messages(reading(data))).value
+                self.assertEqual(csv_value(value), expected)
 
     def test_protect_files(self):
         self.destination.write_text("keep")

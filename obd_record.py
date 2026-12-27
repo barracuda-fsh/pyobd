@@ -38,7 +38,7 @@ import time
 import datetime
 
 import obd
-from obd.OBDResponse import OBDResponse
+from obd.OBDResponse import OBDResponse, Status
 from obd.protocols.protocol import Message, Frame
 from obd.utils import OBDStatus
 
@@ -170,6 +170,20 @@ def load_recording(path):
     return rec
 
 
+def csv_value(value):
+    """ decoded sensor value -> number or readable text for one CSV cell """
+    if isinstance(value, Status):  # same text as the Sensors tab
+        return (f"MIL ON: {value.MIL}, DTC Count: {value.DTC_count}, Ignition type: {value.ignition_type}, "
+                f"Misfire monitoring complete: {value.MISFIRE_MONITORING.complete}")
+    if isinstance(value, tuple):
+        if value and isinstance(value[0], tuple):  # O2 sensors present, by bank (bank 0 is unused)
+            present = [f"B{bank}S{number}" for bank, sensors in enumerate(value)
+                       for number, fitted in enumerate(sensors, 1) if fitted]
+            return ", ".join(present) or "none"
+        return "; ".join(str(part) for part in value if part)  # e.g. fuel systems 1 and 2
+    return getattr(value, "magnitude", value)
+
+
 def export_csv(recording, destination, overwrite=False):
     if overwrite and Path(destination).exists() and Path(recording).samefile(destination):
         raise ValueError("Choose a destination different from the recording")
@@ -193,7 +207,7 @@ def export_csv(recording, destination, overwrite=False):
             for name in columns:
                 items = frame["data"].get(name)
                 value = sensors[name](decode_messages(items)).value if items else None
-                row.append(getattr(value, "magnitude", value))
+                row.append(csv_value(value))
             writer.writerow(row)
 
 
