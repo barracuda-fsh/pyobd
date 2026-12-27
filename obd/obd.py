@@ -146,16 +146,20 @@ class OBD(object):
         logger.info("finished querying with %d commands supported" % len(self.supported_commands))
 
     def __set_header(self, header):
+        """ Returns whether the next command will use this header """
         if header == self.__last_header:
-            return
+            return True
+        # an empty CR would now repeat this command instead of the last query
+        self.__last_command = b""
         r = self.interface.send_and_parse(b'AT SH ' + header + b' ')
         if not r:
             logger.info("Set Header ('AT SH %s') did not return data", header)
-            return OBDResponse()
+            return False
         if "\n".join([m.raw() for m in r]) != "OK":
             logger.info("Set Header ('AT SH %s') did not return 'OK'", header)
-            return OBDResponse()
+            return False
         self.__last_header = header
+        return True
 
     def close(self):
         """
@@ -278,7 +282,9 @@ class OBD(object):
         if not force and not self.test_cmd(cmd):
             return OBDResponse()
 
-        self.__set_header(cmd.header)
+        if not self.__set_header(cmd.header):
+            # the connection was lost, or the command would go to the previous ECU
+            return OBDResponse()
 
         logger.info("Sending command: %s" % str(cmd))
         cmd_string = self.__build_command_string(cmd)
