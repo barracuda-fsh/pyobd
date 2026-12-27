@@ -298,7 +298,7 @@ def static_commands():
     cmds = [obd.commands.ELM_VERSION, obd.commands.VIN,
             obd.commands.GET_DTC, obd.commands.FREEZE_DTC]
     for c in obd.commands[2]:  # freeze frame data
-        if c and c.command not in (b"0200", b"0220", b"0240"):
+        if c and not c.name.startswith("DTC_PIDS_"):
             cmds.append(c)
     for n in range(1, 13):  # misfire monitors for the Tests tab
         cmds.append(obd.commands["MONITOR_MISFIRE_CYLINDER_" + str(n)])
