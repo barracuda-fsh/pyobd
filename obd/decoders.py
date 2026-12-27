@@ -195,11 +195,11 @@ def abs_evap_pressure(messages):
     return v * Unit.kilopascal
 
 
-# -32767 to 32768 Pa
+# -32768 to 32767 Pa
 def evap_pressure_alt(messages):
+    # decode the twos complement
     d = messages[0].data[2:]
-    v = bytes_to_int(d)
-    v = v - 32767
+    v = twos_comp(bytes_to_int(d[0:2]), 16)
     return v * Unit.pascal
 
 
