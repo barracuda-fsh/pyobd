@@ -30,6 +30,8 @@
 # This file is part of pyOBD (GPL v2 or later, see COPYING).
 ###########################################################################
 
+import csv
+from pathlib import Path
 import json
 import threading
 import time
@@ -166,6 +168,33 @@ def load_recording(path):
     if not rec["frames"]:
         raise ValueError("The recording has no sensor frames: " + str(path))
     return rec
+
+
+def export_csv(recording, destination, overwrite=False):
+    if overwrite and Path(destination).exists() and Path(recording).samefile(destination):
+        raise ValueError("Choose a destination different from the recording")
+    frames = load_recording(recording)["frames"]
+    columns = {}
+    sensors = {cmd.name: cmd for cmd in obd.commands[1] if cmd and cmd.command not in SKIP_SENSORS}
+    sensors["ELM_VOLTAGE"] = obd.commands.ELM_VOLTAGE
+    for frame in frames:
+        for name, items in frame["data"].items():
+            if name in columns or name not in sensors or not items:
+                continue
+            value = sensors[name](decode_messages(items)).value
+            if value is not None:
+                columns[name] = f"{name} [{value.units}]" if hasattr(value, "units") else name
+
+    with open(destination, "w" if overwrite else "x", encoding="utf-8", newline="") as output:
+        writer = csv.writer(output)
+        writer.writerow(["elapsed_seconds", *columns.values()])
+        for frame in frames:
+            row = [frame["t"]]
+            for name in columns:
+                items = frame["data"].get(name)
+                value = sensors[name](decode_messages(items)).value if items else None
+                row.append(getattr(value, "magnitude", value))
+            writer.writerow(row)
 
 
 class _ReplayInterface:
@@ -320,3 +349,19 @@ def find_sensors(connection):
             sensors.append(c)
     sensors.append(obd.commands.ELM_VOLTAGE)
     return sensors
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Export a pyOBD recording to CSV.")
+    parser.add_argument("recording", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    try:
+        overwrite = args.destination.exists()
+        if overwrite and input(f"Overwrite {args.destination}? [y/N] ").lower() != "y":
+            parser.exit(1, "Export cancelled.\n")
+        export_csv(args.recording, args.destination, overwrite)
+    except (OSError, ValueError, EOFError) as error:
+        parser.error(str(error))

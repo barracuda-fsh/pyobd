@@ -85,6 +85,8 @@ Choose **Metric** (the default) or **Imperial** in **Configure**. It applies to 
 ## Record and replay:
 **OBD-II > Record...** asks where to save the recording (a `.prec` file; the ending is added if you leave it out), connects with your Configure settings and reads every sensor the car answers, over and over, into that file (DTCs, freeze frame and VIN are read once at the start). The Sensors tab shows what is being recorded. Choose **Disconnect** to finish the file.
 
+From the source directory, run `python obd_record.py trip.prec trip.csv` to export sensor readings offline. Each UTF-8 CSV row represents one polling pass. `elapsed_seconds` is the time since the first pass, shared by the whole row. Headers include the command names and units. Numbers use a decimal point, and missing readings are blank. Static data such as the VIN and connection details stays out of the CSV. The exporter asks before replacing an existing file.
+
 **OBD-II > Replay...** lets you pick a `.prec` recording and plays it back as if a car were connected: Status, Tests, Sensors, Trouble codes, Freeze frame and all Graph tabs work, but only with the sensors in the file. Frames play at the recorded speed (never faster than 10 per second). After the last frame the replay stops and disconnects; choose **Disconnect** to stop earlier. Clear DTC is disabled.
 
 A recording cut short (crash, power loss) can still be replayed. Recordings store the raw ECU answers, so they decode exactly like live data.
