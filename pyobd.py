@@ -73,6 +73,7 @@ from obd2_codes import pcodes
 from wx.lib.mixins.listctrl import ListCtrlAutoWidthMixin
 import obd
 #from obd import OBDStatus
+import obd_battery
 
 from obd.utils import OBDStatus
 from obd.UnitsAndScaling import to_imperial
@@ -126,6 +127,7 @@ EVT_FREEZEFRAME_RESULT_ID = 1043
 
 EVT_COMBOBOXGRAPHS8_GETSELECTION_ID =1105
 EVT_COMBOBOXGRAPHS8_SETSELECTION_ID =1106
+EVT_BATTERY_ID = 1107
 
 lock = threading.Lock()
 
@@ -221,6 +223,14 @@ class ResultEvent(wx.PyEvent):
         """Init Result Event."""
         wx.PyEvent.__init__(self)
         self.SetEventType(EVT_RESULT_ID)
+        self.data = data
+
+class BatteryEvent(wx.PyEvent):
+    """ [row, column, text] for the Battery tab """
+
+    def __init__(self, data):
+        wx.PyEvent.__init__(self)
+        self.SetEventType(EVT_BATTERY_ID)
         self.data = data
 
 class FreezeframeResultEvent(wx.PyEvent):
@@ -467,6 +477,8 @@ class MyApp(wx.App):
             self.units = units  # "METRIC" or "IMPERIAL"
             self.connected = False  # True while the car (or the recording) answers
             self.recorded_at = None  # replay: when the frame being shown was recorded
+            self.battery = obd_battery.BatteryCheck()
+            self.battery_answered = 0  # when the car last answered in the Battery tab
             self.portName = portName
             self.RECONNATTEMPTS = RECONNATTEMPTS
             self.SERTIMEOUT = SERTIMEOUT
@@ -492,6 +504,32 @@ class MyApp(wx.App):
                 or in a graph tab when given its value event """
             for col, text in enumerate(self.stats.texts(command), 3):
                 wx.PostEvent(self._notify_window, event([row, col, text]))
+
+        def check_battery(self):
+            """ one reading for the Battery tab; False if the car doesn't answer for a long time """
+            rpm = self.query(obd.commands.RPM).value
+            now = time.monotonic()
+            if rpm is not None:
+                rpm = rpm.magnitude
+                self.battery_answered = now
+            # with the engine off, look at the voltage more often, to see the drop when it starts
+            readings = 1 if rpm is not None and rpm >= obd_battery.RUNNING_RPM else 5
+            while readings > 0:
+                volts = self.query(obd.commands.ELM_VOLTAGE).value
+                if volts is None:
+                    break
+                self.battery.add(volts.magnitude, rpm)
+                readings -= 1
+                if self.battery.dropped is not None and self.mode != "replay" and time.monotonic() - now < obd_battery.DROP_TIME:
+                    # the starter motor is turning: only read the voltage, which is faster
+                    readings = max(readings, 1)
+                    if self._notify_window.ThreadControl == 666:
+                        break
+            for row, texts in enumerate(self.battery.rows()):
+                for col, text in enumerate(texts, 1):
+                    wx.PostEvent(self._notify_window, BatteryEvent([row, col, text]))
+            # many cars don't answer while the engine starts: don't reconnect at once
+            return now - self.battery_answered < obd_battery.START_TIME
 
         def initCommunication(self):
             try:
@@ -2232,6 +2270,13 @@ class MyApp(wx.App):
                     if r.value == None:
                         reconnect()
                         continue
+                elif curstate == 9:  # show battery tab
+                    if prevstate != 9:
+                        self.battery_answered = time.monotonic()
+                    if not self.check_battery():
+                        self.battery_answered = time.monotonic()
+                        reconnect()
+                        continue
                 time_end = datetime.datetime.now()
                 first_time = False
 
@@ -2488,6 +2533,28 @@ class MyApp(wx.App):
         button = wx.Button(panel, -1, "Reset statistics", wx.Point(880, 0))
         panel.Bind(wx.EVT_BUTTON, self.OnResetStats, button)
         self.GraphResetStatsButtons.append(button)
+
+    def build_battery_page(self):
+        self.battery_panel = wx.Panel(self.nb, -1)
+        text = wx.StaticText(self.battery_panel, -1,
+            "1. After some hours with the engine off, turn only the ignition on and connect.\n"
+            "2. With this tab open, start the engine.\n"
+            "3. Let it run for some seconds.\n\n"
+            "For cars with a 12 V lead-acid battery. The voltage is measured by the adapter.\n"
+            "The results are hints: the voltage doesn't show the capacity of the battery.")
+        self.battery = self.MyListCtrl(self.battery_panel, wx.ID_ANY, style=wx.LC_REPORT | wx.SUNKEN_BORDER)
+        self.battery.InsertColumn(0, "Step", width=250)
+        self.battery.InsertColumn(1, "Voltage", width=90)
+        self.battery.InsertColumn(2, "Result")
+        self.battery.InsertColumn(3, "Usual values", width=190)
+        self.battery.setResizeColumn(3)  # the third column, Result, takes the free space
+        for step, usual in obd_battery.STEPS:
+            self.battery.Append([step, "----", "", usual])
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(text, 0, wx.ALL, 15)
+        sizer.Add(self.battery, 1, wx.EXPAND)
+        self.battery_panel.SetSizer(sizer)
+        self.nb.AddPage(self.battery_panel, "Battery")
 
     def build_graph_page(self):
         HOFFSET_LIST = 0
@@ -2825,6 +2892,7 @@ class MyApp(wx.App):
         self.frame.SetIcon(ico)
 
         EVT_RESULT(self, self.OnResult, EVT_RESULT_ID)
+        EVT_RESULT(self, self.OnBattery, EVT_BATTERY_ID)
         EVT_RESULT(self, self.OnDebug, EVT_DEBUG_ID)
         EVT_RESULT(self, self.OnDtc, EVT_DTC_ID)
         EVT_RESULT(self, self.OnStatus, EVT_STATUS_ID)
@@ -2923,6 +2991,7 @@ class MyApp(wx.App):
         self.trace.InsertColumn(0, "Level", width=40)
         self.trace.InsertColumn(1, "Message")
         self.nb.AddPage(self.trace, "Trace")
+        self.build_battery_page()
         self.TraceDebug(1, "Application started")
         self.build_clock()
 
@@ -3046,6 +3115,10 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
             self.sensor_control_off()
         else:
             self.status.SetItem(event.data[0], event.data[1], event.data[2])
+
+    def OnBattery(self, event):
+        row, col, text = event.data
+        self.battery.SetItem(row, col, text)
 
     def clear_cycle_status(self):
         for row in range(len(TESTS)):
@@ -3619,6 +3692,9 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
 
     def OpenPort(self, e, mode="connect", datafile=None):
         print("Open port event.")
+        for row in range(self.battery.GetItemCount()):  # results of the last connection
+            self.battery.SetItem(row, 1, "----")
+            self.battery.SetItem(row, 2, "")
         if self.senprod:
             if self.senprod.is_alive():  # signal current producers to finish
                 self.senprod.stop()

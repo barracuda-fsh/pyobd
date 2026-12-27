@@ -89,6 +89,11 @@ Choose **Metric** (the default) or **Imperial** in **Configure**. It applies to 
 
 A recording cut short (crash, power loss) can still be replayed. Recordings store the raw ECU answers, so they decode exactly like live data.
 
+## Battery check:
+The **Battery** tab follows the voltage of the battery while you start the engine. After some hours with the engine off, turn only the ignition on, connect, open the tab and start the engine. It shows the voltage with the engine off, the lowest one while starting, and the one with the engine running, which depends on the alternator.
+
+It is for cars with a 12 V lead-acid battery. The results are hints, not a diagnosis: the voltage doesn't show the capacity of the battery, and a smart alternator can use a lower voltage without any fault. The usual 9.6 V while starting is for 21 °C, and a good battery can be lower in the cold. Some adapters are too slow to see the lowest voltage, or lose the connection: then it says that it is not sure, or that it was not measured. The limits are at the top of `obd_battery.py`.
+
 **NOTE: The program only displays the engine data, not airbags, ABS and body control systems. Even if your adapter supports that, you will need a more specialized program for that.**
  
 ## Running the script
