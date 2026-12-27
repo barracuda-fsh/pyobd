@@ -244,8 +244,8 @@ def o2_sensors(messages):
     bits = BitArray(d)
     return (
         (),  # bank 0 is invalid
-        tuple(bits[:4]),  # bank 1
-        tuple(bits[4:]),  # bank 2
+        tuple(bits[7:3:-1]),  # bank 1, sensor 1 is the lowest bit
+        tuple(bits[3::-1]),  # bank 2
     )
 
 
@@ -260,10 +260,10 @@ def o2_sensors_alt(messages):
     bits = BitArray(d)
     return (
         (),  # bank 0 is invalid
-        tuple(bits[:2]),  # bank 1
-        tuple(bits[2:4]),  # bank 2
-        tuple(bits[4:6]),  # bank 3
-        tuple(bits[6:]),  # bank 4
+        tuple(bits[7:5:-1]),  # bank 1, sensor 1 is the lowest bit
+        tuple(bits[5:3:-1]),  # bank 2
+        tuple(bits[3:1:-1]),  # bank 3
+        tuple(bits[1::-1]),  # bank 4
     )
 
 
