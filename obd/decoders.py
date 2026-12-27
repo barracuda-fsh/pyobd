@@ -32,6 +32,7 @@
 
 import time
 import math
+import copy
 import functools
 from .utils import *
 from .codes import *
@@ -66,9 +67,11 @@ def noop(messages):
 def freeze_frame(decoder):
     """ wraps a mode 01 decoder, to use it with mode 02 responses """
     def decode(messages):
-        for m in messages:
+        # work on copies: the recorder saves the original messages
+        stripped = [copy.copy(m) for m in messages]
+        for m in stripped:
             m.data = m.data[:2] + m.data[3:]
-        return decoder(messages)
+        return decoder(stripped)
     return decode
 
 
