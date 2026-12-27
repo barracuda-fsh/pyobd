@@ -82,6 +82,19 @@ The program was made with ease of use in mind. With it you can view TESTS data, 
 ## Units:
 Choose **Metric** (the default) or **Imperial** in **Configure**. It applies to the Sensors, Freeze frame and Graph tabs, live and in a replay: km/h or mph, km or miles, °C or °F, kPa or psi, Pa or inches of water, g/s or lb/min, l/h or US gal/h. Disconnect first to change it. Recordings do not depend on this setting, so the same file can be replayed in either.
 
+## Warnings:
+The Sensors tab highlights some values that suggest a problem, and says why in the **Warning** column:
+
+| Warning | When |
+|---|---|
+| Too hot | Coolant above 115 °C |
+| Not warming up | Coolant below 70 °C after 20 minutes. It can be normal in very cold weather, or in a diesel engine at idle |
+| Adding fuel, lean? | Short + long term fuel trim above 20%, in closed loop |
+| Removing fuel, rich? | Same, below -20% |
+| Low, not charging? | Control module voltage below 12.2 V with the engine running |
+
+They appear only if the problem lasts for some seconds, live and in a replay. A value just below the limit doesn't mean that everything is fine: always follow the warnings of the car. They are hints, not a diagnosis: the normal values depend on the car. The limits are at the top of `obd_checks.py`, and the warnings can be turned off in **Configure**.
+
 ## Record and replay:
 **OBD-II > Record...** asks where to save the recording (a `.prec` file; the ending is added if you leave it out), connects with your Configure settings and reads every sensor the car answers, over and over, into that file (DTCs, freeze frame and VIN are read once at the start). The Sensors tab shows what is being recorded. Choose **Disconnect** to finish the file.
 

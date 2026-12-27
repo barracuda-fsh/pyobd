@@ -76,6 +76,7 @@ import obd
 
 from obd.utils import OBDStatus
 from obd.UnitsAndScaling import to_imperial
+from obd_checks import SensorChecks
 
 
 
@@ -140,6 +141,8 @@ def resource_path(relative_path):
     return os.path.join(base_path, relative_path)
 
 UNITS = ["METRIC", "IMPERIAL"]  # as saved in the config file
+WARNINGS = ["ON", "OFF"]  # same
+WARNING_COLUMN = 6  # in the Sensors tab
 
 TESTS = ["MISFIRE_MONITORING",
     "FUEL_SYSTEM_MONITORING",
@@ -460,7 +463,7 @@ class MyApp(wx.App):
             ListCtrlAutoWidthMixin.__init__(self)
 
     class sensorProducer(threading.Thread):
-        def __init__(self, _notify_window, portName, SERTIMEOUT, RECONNATTEMPTS, BAUDRATE, FAST, _nb, mode="connect", datafile=None, units="METRIC"):
+        def __init__(self, _notify_window, portName, SERTIMEOUT, RECONNATTEMPTS, BAUDRATE, FAST, _nb, mode="connect", datafile=None, units="METRIC", warnings=True):
             #from queue import Queue
             self.mode = mode  # "connect", "record" or "replay"
             self.datafile = datafile  # JSON file written by record / read by replay
@@ -478,20 +481,31 @@ class MyApp(wx.App):
             threading.Thread.__init__(self)
             self.state = "started"
             self.stats = SensorStats()
+            self.checks = SensorChecks(self.sample_time) if warnings else None
 
         def query(self, command):
             """ query the car; the value comes back in the units chosen in Configure """
             r = self.connection.connection.query(command)
+            if self.checks:
+                self.checks.add(command, r.value)
             if self.units == "IMPERIAL":
                 r.value = to_imperial(r.value)
             self.stats.add(command, r.value)
             return r
 
+        def sample_time(self):
+            """ seconds; in a replay, when the values were recorded """
+            if self.mode == "replay":
+                return self.connection.connection.position()[2]
+            return time.monotonic()
+
         def show_stats(self, row, command, event=ResultEvent):
-            """ fill the Min, Max and Avg columns of one row in the Sensors tab,
-                or in a graph tab when given its value event """
+            """ fill the Min, Max, Avg and Warning columns of one row in the Sensors tab,
+                or only the first three in a graph tab when given its value event """
             for col, text in enumerate(self.stats.texts(command), 3):
                 wx.PostEvent(self._notify_window, event([row, col, text]))
+            if self.checks and event is ResultEvent:
+                wx.PostEvent(self._notify_window, ResultEvent([row, WARNING_COLUMN, self.checks.text(command)]))
 
         def initCommunication(self):
             try:
@@ -2421,6 +2435,7 @@ class MyApp(wx.App):
         self.sensors.InsertColumn(3, "Min", width=80)
         self.sensors.InsertColumn(4, "Max", width=80)
         self.sensors.InsertColumn(5, "Avg", width=80)
+        self.sensors.InsertColumn(WARNING_COLUMN, "Warning", width=150)
         self.sensors.setResizeColumn(3)  # the third column, Value, takes the free space
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.ResetStatsButton, 0, wx.LEFT, 15)
@@ -2819,6 +2834,9 @@ class MyApp(wx.App):
         self.UNITS = self.config.get("pyOBD", "UNITS", fallback="METRIC")
         if self.UNITS not in UNITS:
             self.UNITS = "METRIC"
+        self.WARNINGS = self.config.get("pyOBD", "WARNINGS", fallback="ON")
+        if self.WARNINGS not in WARNINGS:
+            self.WARNINGS = "ON"
 
         self.frame = wx.Frame(None, -1, "pyOBD-II ver. 1.21")
         ico = wx.Icon(resource_path('pyobd.ico'), wx.BITMAP_TYPE_ICO)
@@ -3028,7 +3046,14 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         self.HelpAboutDlg.Destroy()
 
     def OnResult(self, event):
-        self.sensors.SetItem(event.data[0], event.data[1], event.data[2])
+        row, col, text = event.data
+        if col == WARNING_COLUMN and text != self.sensors.GetItemText(row, col):
+            # highlight the row, or go back to the colors of the list
+            back = wx.Colour(255, 224, 130) if text else self.sensors.GetBackgroundColour()
+            front = wx.BLACK if text else self.sensors.GetTextColour()
+            self.sensors.SetItemBackgroundColour(row, back)
+            self.sensors.SetItemTextColour(row, front)
+        self.sensors.SetItem(row, col, text)
 
     def OnResetStats(self, event):
         if self.senprod:
@@ -3624,7 +3649,7 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
                 self.senprod.stop()
         self.ThreadControl = 0
 
-        self.senprod = self.sensorProducer(self, self.COMPORT, self.SERTIMEOUT, self.RECONNATTEMPTS, self.BAUDRATE, self.FAST, self.nb, mode, datafile, self.UNITS)
+        self.senprod = self.sensorProducer(self, self.COMPORT, self.SERTIMEOUT, self.RECONNATTEMPTS, self.BAUDRATE, self.FAST, self.nb, mode, datafile, self.UNITS, self.WARNINGS == "ON")
         self.senprod.start()
 
         self.sensor_control_on()
@@ -3869,6 +3894,17 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         ub.SetSelection(UNITS.index(self.UNITS))
         sizer.Add(ub, 0)
 
+        wb = wx.RadioBox(
+            panel,
+            id,
+            "Warnings in the Sensors tab:",
+            choices=["On", "Off"],
+            style=wx.RA_SPECIFY_COLS,
+            majorDimension=2
+        )
+        wb.SetSelection(WARNINGS.index(self.WARNINGS))
+        sizer.Add(wb, 0)
+
         timeoutPanel = wx.Panel(panel, -1)
         timeoutCtrl = wx.TextCtrl(timeoutPanel, -1, '', pos=(140, 0), size=(40, 25))
         timeoutStatic = wx.StaticText(timeoutPanel, -1, 'Timeout:', pos=(3, 5), size=(140, 20))
@@ -3938,6 +3974,9 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
 
             self.UNITS = UNITS[ub.GetSelection()]
             self.config.set("pyOBD", "UNITS", self.UNITS)
+
+            self.WARNINGS = WARNINGS[wb.GetSelection()]
+            self.config.set("pyOBD", "WARNINGS", self.WARNINGS)
 
             # set and save SERTIMEOUT
             self.SERTIMEOUT = timeoutCtrl.GetValue()
