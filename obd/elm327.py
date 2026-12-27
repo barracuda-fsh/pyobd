@@ -374,37 +374,43 @@ class ELM327:
                 print('This baudrate is not supported on this platform!')
                 continue
 
-            print("Trying baudrate "+str(baud))
-            print('flushing input')
-            self.__port.flushInput()
-            print('flushing output')
-            self.__port.flushOutput()
+            try:
+                print("Trying baudrate "+str(baud))
+                print('flushing input')
+                self.__port.flushInput()
+                print('flushing output')
+                self.__port.flushOutput()
 
-            # Send a nonsense command to get a prompt back from the scanner
-            # (an empty command runs the risk of repeating a dangerous command)
-            # The first character might get eaten if the interface was busy,
-            # so write a second one (again so that the lone CR doesn't repeat
-            # the previous command)
+                # Send a nonsense command to get a prompt back from the scanner
+                # (an empty command runs the risk of repeating a dangerous command)
+                # The first character might get eaten if the interface was busy,
+                # so write a second one (again so that the lone CR doesn't repeat
+                # the previous command)
 
-            # All commands should be terminated with carriage return according
-            # to ELM327 and STN11XX specifications
+                # All commands should be terminated with carriage return according
+                # to ELM327 and STN11XX specifications
             
-            print('writing \x7F\x7F\r')
-            try:
-                self.__port.write(b"\x7F\x7F\r")
-            except serial.serialutil.SerialTimeoutException:
-                print('Timeout')
-            """
-            print('writing ATZ')
-            try:
-                self.__port.write(b"ATZ\r")
-            except serial.serialutil.SerialTimeoutException:
-                print('Timeout')
-            """
-            print('flushing')
-            self.__port.flush()
-            print('reading')
-            response = self.__port.read(1024)
+                print('writing \x7F\x7F\r')
+                try:
+                    self.__port.write(b"\x7F\x7F\r")
+                except serial.serialutil.SerialTimeoutException:
+                    print('Timeout')
+                """
+                print('writing ATZ')
+                try:
+                    self.__port.write(b"ATZ\r")
+                except serial.serialutil.SerialTimeoutException:
+                    print('Timeout')
+                """
+                print('flushing')
+                self.__port.flush()
+                print('reading')
+                response = self.__port.read(1024)
+            except Exception as e:
+                # e.g. the adapter was unplugged
+                logger.error("Device disconnected while detecting the baud rate: %s" % e)
+                print("Device disconnected while detecting the baud rate")
+                return False
             logger.debug("Response from baud %d: %s" % (baud, repr(response)))
             print("Response from baud %d: %s" % (baud, repr(response)))
             # watch for the prompt character
