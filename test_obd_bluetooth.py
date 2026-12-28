@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 import obd
 from obd import bluetooth
@@ -166,6 +167,18 @@ class TestUrl(unittest.TestCase):
                     "bluetooth://%s?channel=31" % ELM, "bluetooth://%s?channel=x" % ELM):
             with self.subTest(url), self.assertRaises(BluetoothError):
                 parse_url(url)
+
+
+class TestSystemSettings(unittest.TestCase):
+    def test_windows(self):
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.object(os, "startfile", create=True) as start:
+            bluetooth.open_system_settings()
+        start.assert_called_once_with("ms-settings:bluetooth")
+
+    def test_macos(self):
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(subprocess, "run") as run:
+            bluetooth.open_system_settings()
+        self.assertEqual(run.call_args[0][0], ["open", "x-apple.systempreferences:com.apple.BluetoothSettings"])
 
 
 @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("dbus-daemon") and jeepney,

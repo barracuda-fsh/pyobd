@@ -1,15 +1,34 @@
 """
-Window to pair and unpair a Bluetooth ELM327 adapter on Linux (proof of concept).
+Window to pair and unpair a Bluetooth ELM327 adapter on Linux (proof of concept),
+and the way to the Bluetooth settings on Windows and macOS.
 The Bluetooth part is in obd/bluetooth.py.
 """
 
+import sys
 import threading
 
 import wx
 
-from obd.bluetooth import BlueZ, BluetoothError, make_url, parse_url
+from obd.bluetooth import BlueZ, BluetoothError, make_url, open_system_settings, parse_url
 
 SCAN_SECONDS = 10
+
+
+def show_system_settings(parent):
+    """ Windows and macOS create the serial port themselves, so only explain what to do """
+    message = ("1. Plug the adapter into the car and turn the ignition on.\n"
+               "2. Pair it in the Bluetooth settings. The PIN is usually 1234 or 0000.\n"
+               "3. Come back to pyOBD, open Configure and select the new serial port.\n\n")
+    if sys.platform == "win32":
+        message += "Windows can create two COM ports for one adapter. If the first one fails, try the other.\n\n"
+    message += "To unpair the adapter, remove it in the same settings.\n\nOpen the Bluetooth settings now?"
+    if wx.MessageBox(message, "Bluetooth adapter", wx.OK | wx.CANCEL | wx.ICON_INFORMATION, parent) != wx.OK:
+        return
+    try:
+        open_system_settings()
+    except Exception as e:
+        wx.MessageBox("Can't open the Bluetooth settings, please open them yourself.\n\n%s" % e,
+                      "Bluetooth adapter", wx.OK | wx.ICON_ERROR, parent)
 
 
 class BluetoothDialog(wx.Dialog):

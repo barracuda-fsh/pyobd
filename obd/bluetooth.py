@@ -16,10 +16,13 @@ device name. BlueZ asks the adapter for the RFCOMM channel, unless one is given:
     obd.OBD("bluetooth://AA:BB:CC:DD:EE:FF?channel=2")
 
 On Windows and macOS the system creates a serial port for a paired adapter, so
-this isn't needed there.
+open_system_settings() is enough there.
 """
 
+import os
 import re
+import subprocess
+import sys
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -74,6 +77,16 @@ class BluetoothDevice:
     def may_be_serial(self):
         """ False for paired headsets, keyboards...; unknown before pairing """
         return not self.paired or not self.uuids or SPP_UUID in self.uuids
+
+
+def open_system_settings():
+    """ opens the Bluetooth settings of Windows or macOS """
+    if sys.platform == "win32":
+        os.startfile("ms-settings:bluetooth")
+    elif sys.platform == "darwin":
+        subprocess.run(["open", "x-apple.systempreferences:com.apple.BluetoothSettings"], check=True)
+    else:
+        raise OSError("not supported on " + sys.platform)
 
 
 def make_url(address, channel=None):

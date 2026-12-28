@@ -2936,8 +2936,7 @@ class MyApp(wx.App):
 
         self.settingmenu = wx.Menu()
         self.settingmenu.Append(ID_CONFIG, "Configure", " Configure pyOBD")
-        if sys.platform.startswith("linux"):  # Windows and macOS create a serial port for a paired adapter
-            self.settingmenu.Append(ID_BLUETOOTH, "Bluetooth adapter...", " Pair or unpair a Bluetooth adapter")
+        self.settingmenu.Append(ID_BLUETOOTH, "Bluetooth adapter...", " Pair or unpair a Bluetooth adapter")
         self.settingmenu.Append(ID_RESET, "Connect", " Reopen and connect to device")
         self.settingmenu.Append(ID_RECORD, "Record...", " Connect and record all sensors to a JSON file until Disconnect")
         self.settingmenu.Append(ID_REPLAY, "Replay...", " Play back a recorded JSON file instead of a car")
@@ -3750,7 +3749,10 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         return available
 
     def OnBluetooth(self, e=None):
-        from bluetooth_dialog import BluetoothDialog
+        from bluetooth_dialog import BluetoothDialog, show_system_settings
+        if not sys.platform.startswith("linux"):  # the system creates a serial port for a paired adapter
+            show_system_settings(self.frame)
+            return
         diag = BluetoothDialog(self.frame, self.COMPORT or "")
         if diag.ShowModal() == wx.ID_OK:
             self.SavePort(diag.url)
