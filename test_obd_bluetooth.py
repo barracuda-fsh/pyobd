@@ -99,6 +99,8 @@ class FakeBlueZ(threading.Thread):
     def client_left(self, name):
         self.agents.pop(name, None)
         self.profiles.pop(name, None)
+        if name in self.links:
+            self.devices.get(self.path(ELM), {})["Connected"] = ("b", False)
         for sock in self.links.pop(name, []):
             try:
                 sock.shutdown(socket.SHUT_RDWR)
@@ -159,6 +161,7 @@ class FakeBlueZ(threading.Thread):
                          (path, theirs, {}))
         theirs.close()
         self.links.setdefault(sender, []).append(ours)
+        self.devices[path]["Connected"] = ("b", True)
 
 
 class TestUrl(unittest.TestCase):
@@ -264,6 +267,8 @@ class TestBlueZ(unittest.TestCase):
                     self.assertEqual(connection.status(), obd.OBDStatus.CAR_CONNECTED)
                     self.assertEqual(connection.query(obd.commands.RPM).value.magnitude, 1726)
                     self.assertEqual(self.fake.channel, channel)
+                    with BlueZ() as bluez:
+                        self.assertTrue(next(d for d in bluez.devices() if d.address == ELM).connected)
                 finally:
                     connection.close()
                 time.sleep(0.2)

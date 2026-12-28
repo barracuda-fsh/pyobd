@@ -3749,7 +3749,9 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         return available
 
     def OnBluetooth(self, e=None):
-        from bluetooth_dialog import BluetoothDialog, show_system_settings
+        from bluetooth_dialog import BluetoothDialog, show_system_settings, show_tips
+        if not show_tips(self.frame):
+            return
         if not sys.platform.startswith("linux"):  # the system creates a serial port for a paired adapter
             show_system_settings(self.frame)
             return

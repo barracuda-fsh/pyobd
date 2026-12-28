@@ -12,18 +12,28 @@ import wx
 from obd.bluetooth import BlueZ, BluetoothError, make_url, open_system_settings, parse_url
 
 SCAN_SECONDS = 10
+STATUS_COLUMN = 3
+
+
+def show_tips(parent):
+    """ explains what to do; returns False if the user cancelled """
+    message = "1. Plug the adapter into the car and turn the ignition on.\n"
+    if sys.platform.startswith("linux"):
+        message += ("2. Click Search, select the adapter and click Pair. The PIN is usually 1234 or 0000.\n"
+                    "3. Click \"Use this adapter\", then choose Connect in the OBD-II menu.\n\n"
+                    "If the connection fails or drops, enter 1 or 2 as the RFCOMM channel.\n\n"
+                    "To unpair the adapter, select it and click Unpair.\n\nOpen the pairing window now?")
+    else:
+        message += ("2. Pair it in the Bluetooth settings. The PIN is usually 1234 or 0000.\n"
+                    "3. Come back to pyOBD, open Configure and select the new serial port.\n\n")
+        if sys.platform == "win32":
+            message += "Windows can create two COM ports for one adapter. If the first one fails, try the other.\n\n"
+        message += "To unpair the adapter, remove it in the same settings.\n\nOpen the Bluetooth settings now?"
+    return wx.MessageBox(message, "Bluetooth adapter", wx.OK | wx.CANCEL | wx.ICON_INFORMATION, parent) == wx.OK
 
 
 def show_system_settings(parent):
-    """ Windows and macOS create the serial port themselves, so only explain what to do """
-    message = ("1. Plug the adapter into the car and turn the ignition on.\n"
-               "2. Pair it in the Bluetooth settings. The PIN is usually 1234 or 0000.\n"
-               "3. Come back to pyOBD, open Configure and select the new serial port.\n\n")
-    if sys.platform == "win32":
-        message += "Windows can create two COM ports for one adapter. If the first one fails, try the other.\n\n"
-    message += "To unpair the adapter, remove it in the same settings.\n\nOpen the Bluetooth settings now?"
-    if wx.MessageBox(message, "Bluetooth adapter", wx.OK | wx.CANCEL | wx.ICON_INFORMATION, parent) != wx.OK:
-        return
+    """ for Windows and macOS, which create the serial port of a paired adapter themselves """
     try:
         open_system_settings()
     except Exception as e:
@@ -45,8 +55,8 @@ class BluetoothDialog(wx.Dialog):
         except BluetoothError:
             self.address, channel = None, None
 
-        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(660, 220))
-        for column, (title, width) in enumerate((("Name", 230), ("Address", 170), ("Type", 130), ("Status", 110))):
+        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(690, 220))
+        for column, (title, width) in enumerate((("Name", 230), ("Address", 170), ("Type", 120), ("Status", 150))):
             self.list.InsertColumn(column, title, width=width)
 
         self.pin = wx.TextCtrl(self, value="1234")
@@ -117,8 +127,7 @@ class BluetoothDialog(wx.Dialog):
 
     def finished(self, devices, message):
         self.busy = False
-        if devices is not None:
-            self.show_devices(devices)
+        self.show_devices(self.devices if devices is None else devices)
         self.status.SetLabel(message)
         self.update_buttons()
 
@@ -132,7 +141,8 @@ class BluetoothDialog(wx.Dialog):
             self.list.InsertItem(row, device.name)
             self.list.SetItem(row, 1, device.address)
             self.list.SetItem(row, 2, device.kind)
-            self.list.SetItem(row, 3, "Connected" if device.connected else "Paired" if device.paired else "Not paired")
+            self.list.SetItem(row, STATUS_COLUMN, ("Paired" if device.paired else "Not paired")
+                              + (", connected" if device.connected else ""))
             if not device.may_be_adapter:
                 self.list.SetItemTextColour(row, wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
             if device.address == address:
@@ -180,6 +190,7 @@ class BluetoothDialog(wx.Dialog):
 
     def on_pair(self, event):
         device, pin = self.selected(), self.pin.GetValue().strip()
+        self.list.SetItem(self.list.GetFirstSelected(), STATUS_COLUMN, "Pairing...")
         self.run("Pairing with %s..." % device.name, lambda bluez: bluez.pair(device.address, pin),
                  'Paired with %s. Click "Use this adapter".' % device.name)
 
@@ -188,6 +199,8 @@ class BluetoothDialog(wx.Dialog):
         if wx.MessageBox("Disconnect and unpair %s (%s, type: %s)?" % (device.name, device.address, device.kind), "Unpair",
                          wx.YES_NO | wx.ICON_QUESTION, self) != wx.YES:
             return
+
+        self.list.SetItem(self.list.GetFirstSelected(), STATUS_COLUMN, "Unpairing...")
 
         def work(bluez):
             bluez.unpair(device.address)
