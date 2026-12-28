@@ -4,3 +4,4 @@ numpy==1.26.4
 pint==0.24.4
 pillow==10.4.0
 six==1.16.0
+jeepney>=0.8; sys_platform == "linux"
