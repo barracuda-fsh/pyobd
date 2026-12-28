@@ -25,6 +25,7 @@ except ImportError:
 CONTROLLER = "/org/bluez/hci0"
 ELM = "AA:BB:CC:DD:EE:01"
 HEADSET = "AA:BB:CC:DD:EE:02"
+KEYBOARD = "AA:BB:CC:DD:EE:03"
 
 
 def elm327(sock):
@@ -58,20 +59,23 @@ class FakeBlueZ(threading.Thread):
         self.powered = True
         self.pin = "1234"
         self.channel = None  # asked by the last connection
-        self.nearby = {ELM: ("OBDII", bluetooth.SPP_UUID)}
+        self.nearby = {ELM: ("OBDII", bluetooth.SPP_UUID, None),
+                       KEYBOARD: ("A keyboard", "00001124-0000-1000-8000-00805f9b34fb", "input-keyboard")}
         self.devices = {}
         self.agents = {}
         self.profiles = {}
         self.links = {}
-        self.add(HEADSET, "My headset", "0000110b-0000-1000-8000-00805f9b34fb", paired=True)
+        self.add(HEADSET, "My headset", "0000110b-0000-1000-8000-00805f9b34fb", "audio-headset", paired=True)
 
     def path(self, address):
         return CONTROLLER + "/dev_" + address.replace(":", "_")
 
-    def add(self, address, name, uuid, paired=False):
+    def add(self, address, name, uuid, icon, paired=False):
         self.devices[self.path(address)] = {
             "Address": ("s", address), "Alias": ("s", name), "Paired": ("b", paired),
             "Connected": ("b", False), "UUIDs": ("as", [uuid] if paired else [])}
+        if icon:  # BlueZ leaves it out for an unknown type
+            self.devices[self.path(address)]["Icon"] = ("s", icon)
 
     def run(self):
         while True:
@@ -116,9 +120,9 @@ class FakeBlueZ(threading.Thread):
         assert options == {"Transport": ("s", "bredr")}
 
     def StartDiscovery(self, path, sender):
-        for address, (name, uuid) in self.nearby.items():
+        for address, (name, uuid, icon) in self.nearby.items():
             if self.path(address) not in self.devices:
-                self.add(address, name, uuid)
+                self.add(address, name, uuid, icon)
 
     def StopDiscovery(self, path, sender):
         pass
@@ -169,6 +173,27 @@ class TestUrl(unittest.TestCase):
                 parse_url(url)
 
 
+class TestDevice(unittest.TestCase):
+    def check(self, kind, may_be_adapter, icon=None, paired=False, uuids=()):
+        properties = {"Paired": ("b", paired), "UUIDs": ("as", list(uuids))}
+        if icon:
+            properties["Icon"] = ("s", icon)
+        device = bluetooth.BluetoothDevice("/", properties)
+        self.assertEqual((device.kind, device.may_be_adapter), (kind, may_be_adapter))
+
+    def test_kind(self):
+        spp, audio = bluetooth.SPP_UUID, "0000110b-0000-1000-8000-00805f9b34fb"
+        self.check("Unknown", True)
+        self.check("Serial port", True, uuids=[spp])
+        self.check("Serial port", True, paired=True, uuids=[spp])
+        self.check("Unknown", False, paired=True, uuids=[audio])
+        self.check("Keyboard", False, icon="input-keyboard")
+        self.check("Headset", False, icon="audio-headset", paired=True, uuids=[audio])
+        # an adapter that reports a wrong type can still be used
+        self.check("Headset", True, icon="audio-headset", paired=True)
+        self.check("Headset", True, icon="audio-headset", paired=True, uuids=[spp])
+
+
 class TestSystemSettings(unittest.TestCase):
     def test_windows(self):
         with mock.patch.object(sys, "platform", "win32"), mock.patch.object(os, "startfile", create=True) as start:
@@ -204,14 +229,14 @@ class TestBlueZ(unittest.TestCase):
     def test_scan_pair_unpair(self):
         with BlueZ() as bluez:
             self.assertEqual([d.address for d in bluez.devices()], [HEADSET])
-            self.assertFalse(bluez.devices()[0].may_be_serial)
+            self.assertFalse(bluez.devices()[0].may_be_adapter)
             found = {d.address: d for d in bluez.scan(0)}
             self.assertFalse(found[ELM].paired)
             bluez.pair(ELM)
             device = next(d for d in bluez.devices() if d.address == ELM)
-            self.assertTrue(device.paired and device.may_be_serial)
+            self.assertTrue(device.paired and device.may_be_adapter)
             bluez.unpair(ELM)
-            self.assertEqual([d.address for d in bluez.devices()], [HEADSET])
+            self.assertNotIn(ELM, [d.address for d in bluez.devices()])
 
     def test_wrong_pin_then_right_pin(self):
         with BlueZ() as bluez:

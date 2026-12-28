@@ -53,6 +53,27 @@ ERRORS = {
 }
 
 
+# BlueZ gives the type of a device as the name of an icon
+KINDS = {
+    "audio-card": "Speaker",
+    "audio-headphones": "Headphones",
+    "audio-headset": "Headset",
+    "camera-photo": "Camera",
+    "camera-video": "Camera",
+    "computer": "Computer",
+    "input-gaming": "Game controller",
+    "input-keyboard": "Keyboard",
+    "input-mouse": "Mouse",
+    "input-tablet": "Tablet",
+    "multimedia-player": "Media player",
+    "network-wireless": "Network",
+    "phone": "Phone",
+    "printer": "Printer",
+    "scanner": "Scanner",
+    "video-display": "Screen",
+}
+
+
 class BluetoothError(serial.SerialException):
     """ a SerialException, so that the callers of pyserial already handle it """
 
@@ -72,11 +93,21 @@ class BluetoothDevice:
         self.paired = get("Paired", False)
         self.connected = get("Connected", False)
         self.uuids = [uuid.lower() for uuid in get("UUIDs", [])]
+        self._known_kind = KINDS.get(get("Icon", ""))
 
     @property
-    def may_be_serial(self):
-        """ False for paired headsets, keyboards...; unknown before pairing """
-        return not self.paired or not self.uuids or SPP_UUID in self.uuids
+    def kind(self):
+        """ the type of device, to show to the user """
+        return self._known_kind or ("Serial port" if SPP_UUID in self.uuids else "Unknown")
+
+    @property
+    def may_be_adapter(self):
+        """ False for headsets, keyboards... """
+        if SPP_UUID in self.uuids:
+            return True
+        if self.paired:  # then its services are known, but maybe not yet just after the pairing
+            return not self.uuids
+        return self._known_kind is None
 
 
 def open_system_settings():
@@ -192,11 +223,11 @@ class BlueZ:
     # ---- devices ----
 
     def devices(self):
-        """ the devices known by BlueZ: the paired ones, and the ones found by a recent scan """
+        """ the devices known by BlueZ: the paired ones, and the ones found by a recent scan; possible adapters first """
         controller = self._adapter()
         found = [BluetoothDevice(path, interfaces[DEVICE]) for path, interfaces in self._objects().items()
                  if DEVICE in interfaces and path.startswith(controller + "/")]
-        return sorted(found, key=lambda device: (not device.paired, device.name.lower()))
+        return sorted(found, key=lambda device: (not device.may_be_adapter, not device.paired, device.name.lower()))
 
     def scan(self, seconds, on_devices=None, until=None):
         """ search for devices; until(devices) can end the search earlier """

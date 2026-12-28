@@ -45,8 +45,8 @@ class BluetoothDialog(wx.Dialog):
         except BluetoothError:
             self.address, channel = None, None
 
-        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(560, 220))
-        for column, (title, width) in enumerate((("Name", 250), ("Address", 170), ("Status", 120))):
+        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(660, 220))
+        for column, (title, width) in enumerate((("Name", 230), ("Address", 170), ("Type", 130), ("Status", 110))):
             self.list.InsertColumn(column, title, width=width)
 
         self.pin = wx.TextCtrl(self, value="1234")
@@ -125,13 +125,16 @@ class BluetoothDialog(wx.Dialog):
     # ---- list ----
 
     def show_devices(self, devices):
-        self.devices = [device for device in devices if device.may_be_serial]
+        self.devices = devices
         address = self.address  # deleting the rows deselects it
         self.list.DeleteAllItems()
         for row, device in enumerate(self.devices):
             self.list.InsertItem(row, device.name)
             self.list.SetItem(row, 1, device.address)
-            self.list.SetItem(row, 2, "Connected" if device.connected else "Paired" if device.paired else "Not paired")
+            self.list.SetItem(row, 2, device.kind)
+            self.list.SetItem(row, 3, "Connected" if device.connected else "Paired" if device.paired else "Not paired")
+            if not device.may_be_adapter:
+                self.list.SetItemTextColour(row, wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
             if device.address == address:
                 self.list.Select(row)
         self.address = address
@@ -145,16 +148,28 @@ class BluetoothDialog(wx.Dialog):
         device = self.selected()
         if device:
             self.address = device.address
+            if not self.busy:
+                self.status.SetLabel(self.describe(device))
         self.update_buttons()
+
+    @staticmethod
+    def describe(device):
+        if device.may_be_adapter:
+            return ""
+        if device.paired:
+            return "%s has no serial port, so it isn't an adapter. pyOBD leaves it alone." % device.name
+        return "%s doesn't look like an adapter (type: %s). You can still try to pair it." % (device.name, device.kind)
 
     def update_buttons(self):
         device = self.selected()
         ready = not self.busy
+        # don't let the user lose the keyboard by mistake
+        paired_adapter = device is not None and device.paired and device.may_be_adapter
         self.search_button.Enable(ready)
         self.close_button.Enable(ready)
         self.pair_button.Enable(ready and device is not None and not device.paired)
-        self.unpair_button.Enable(ready and device is not None and device.paired)
-        self.use_button.Enable(ready and device is not None and device.paired)
+        self.unpair_button.Enable(ready and paired_adapter)
+        self.use_button.Enable(ready and paired_adapter)
 
     # ---- buttons ----
 
@@ -170,7 +185,7 @@ class BluetoothDialog(wx.Dialog):
 
     def on_unpair(self, event):
         device = self.selected()
-        if wx.MessageBox("Disconnect and unpair %s (%s)?" % (device.name, device.address), "Unpair",
+        if wx.MessageBox("Disconnect and unpair %s (%s, type: %s)?" % (device.name, device.address, device.kind), "Unpair",
                          wx.YES_NO | wx.ICON_QUESTION, self) != wx.YES:
             return
 
