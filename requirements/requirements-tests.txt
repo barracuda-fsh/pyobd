@@ -1,0 +1,5 @@
+pyserial==3.5
+pint==0.24.4
+pyyaml
+lockfile; platform_system != "Windows"
+python-daemon; platform_system != "Windows"

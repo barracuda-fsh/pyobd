@@ -14,6 +14,23 @@ permissions:
 
 jobs:
 
+  tests:
+
+    # the obd library doesn't need wxPython, which takes long to build on Linux
+    runs-on: ubuntu-latest
+    container: python:3.14-slim
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install requirements
+        run: |
+          pip install -r ./requirements/requirements-tests.txt
+          # Without python-OBD. The setup of the emulator uses the run number
+          # as its own version, and then pip rejects the package.
+          env -u GITHUB_RUN_NUMBER pip install --no-deps ELM327-emulator
+      - name: Run tests
+        run: python -m unittest -b
+
   build-ubuntu:
 
     runs-on: ubuntu-latest
