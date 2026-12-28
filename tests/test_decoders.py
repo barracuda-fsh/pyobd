@@ -57,9 +57,9 @@ class SensorTests(ConnectedTestCase):
     def test_o2_sensors(self):
         t, f = True, False
         self.assertEqual(self.query("O2_SENSORS", "41 13 C1"),
-                         ((), (t, t, f, f), (f, f, f, t)))
+                         ((), (t, f, f, f), (f, f, t, t)))
         self.assertEqual(self.query("O2_SENSORS_ALT", "41 1D C1"),
-                         ((), (t, t), (f, f), (f, f), (f, t)))
+                         ((), (t, f), (f, f), (f, f), (t, t)))
 
     def test_aux_input(self):
         self.assertIs(self.query("AUX_INPUT_STATUS", "41 1E 80"), True)
