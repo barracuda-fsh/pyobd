@@ -9,7 +9,7 @@ import obd
 import obd_record
 from obd_record import ReplayConnection, ReplayOBD, SensorRecorder
 
-from tests.base import ConnectedTestCase, known_problem, quiet
+from tests.base import ConnectedTestCase, quiet
 from tests.car import lines
 
 C = obd.commands
@@ -129,9 +129,7 @@ class RecordingTests(ConnectedTestCase):
             with self.assertRaisesRegex(ValueError, message):
                 obd_record.load_recording(path)
 
-    @known_problem(108)
     def test_supported_pids_are_not_recorded(self):
-        # they are filtered as 0220, but the command is now 022000
         names = [c.name for c in obd_record.static_commands()]
         self.assertNotIn("DTC_PIDS_B", names)
 

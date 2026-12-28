@@ -15,7 +15,7 @@ from obd.decoders import raw_string
 from obd.protocols import ECU, UnknownProtocol
 from obd.utils import OBDStatus
 
-from tests.base import ConnectedTestCase, known_problem, quiet
+from tests.base import ConnectedTestCase, quiet
 from tests.car import Car, free_port, lines
 
 
@@ -155,7 +155,6 @@ class LostConnectionTests(ConnectionTestCase):
             connection.query, obd.commands.RPM).is_null())
         self.assertEqual(connection.status(), OBDStatus.NOT_CONNECTED)
 
-    @known_problem(106)
     def test_ecu_not_selected(self):
         # the adapter doesn't accept the header: don't ask the previous ECU
         connection = self.connect({"ATSH7E5": lines("?")})
@@ -177,10 +176,8 @@ class LostConnectionTests(ConnectionTestCase):
             quiet(connection.query, query, force=True)
         self.assertFalse(quiet(connection.query, rpm).is_null())
 
-    @known_problem(106)
     def test_lost_while_selecting_the_ecu(self):
-        # the adapter only answers with the prompt: pyOBD closes the port, and
-        # then query() raises a TypeError
+        # the adapter only answers with the prompt: pyOBD closes the port
         connection = self.connect({"ATSH7E5": lines("")})
         command = OBDCommand("X", "x", b"010D", 0, raw_string, header=b"7E5")
         self.assertTrue(quiet(
@@ -415,9 +412,7 @@ class PseudoTerminalTests(unittest.TestCase):
         connection = quiet(obd.OBD)
         self.assertEqual(connection.status(), OBDStatus.NOT_CONNECTED)
 
-    @known_problem(107)
     def test_unplugged_while_detecting_the_baudrate(self):
-        # auto_baudrate() doesn't handle the SerialException of read()
         connection = quiet(obd.OBD, self.pty, timeout=5, fast=False)
         interface = connection.interface
         self.assertTrue(quiet(interface.set_baudrate, 9600))
