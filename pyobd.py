@@ -2936,7 +2936,7 @@ class MyApp(wx.App):
 
         self.settingmenu = wx.Menu()
         self.settingmenu.Append(ID_CONFIG, "Configure", " Configure pyOBD")
-        self.settingmenu.Append(ID_BLUETOOTH, "Bluetooth adapter...", " Pair or unpair a Bluetooth adapter")
+        self.settingmenu.Append(ID_BLUETOOTH, "Manage Bluetooth devices", " Pair or unpair a Bluetooth adapter")
         self.settingmenu.Append(ID_RESET, "Connect", " Reopen and connect to device")
         self.settingmenu.Append(ID_RECORD, "Record...", " Connect and record all sensors to a JSON file until Disconnect")
         self.settingmenu.Append(ID_REPLAY, "Replay...", " Play back a recorded JSON file instead of a car")

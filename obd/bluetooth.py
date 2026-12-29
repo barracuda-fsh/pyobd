@@ -1,7 +1,7 @@
 """
 Bluetooth ELM327 adapters on Linux, without rfcomm, sudo or /dev/rfcomm0.
 
-Proof of concept. BlueZ, the Bluetooth service of Linux, does the work and is
+BlueZ, the Bluetooth service of Linux, does the work and is
 controlled over D-Bus:
 
     with BlueZ() as bluez:

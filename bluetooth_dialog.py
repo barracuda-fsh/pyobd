@@ -1,5 +1,5 @@
 """
-Window to pair and unpair a Bluetooth ELM327 adapter on Linux (proof of concept),
+Window to pair and unpair a Bluetooth ELM327 adapter on Linux,
 and the way to the Bluetooth settings on Windows and macOS.
 The Bluetooth part is in obd/bluetooth.py.
 """
