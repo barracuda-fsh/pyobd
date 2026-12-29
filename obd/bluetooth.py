@@ -73,6 +73,9 @@ KINDS = {
     "video-display": "Screen",
 }
 
+# usual names of the adapters, because some of them report a wrong type, like headset
+ADAPTER_NAME = re.compile(r"obd|elm ?327|v-?link|konnwei", re.IGNORECASE)
+
 
 class BluetoothError(serial.SerialException):
     """ a SerialException, so that the callers of pyserial already handle it """
@@ -101,13 +104,17 @@ class BluetoothDevice:
         return self._known_kind or ("Serial port" if SPP_UUID in self.uuids else "Unknown")
 
     @property
+    def named_like_adapter(self):
+        return ADAPTER_NAME.search(self.name) is not None
+
+    @property
     def may_be_adapter(self):
         """ False for headsets, keyboards... """
         if SPP_UUID in self.uuids:
             return True
         if self.paired:  # then its services are known, but maybe not yet just after the pairing
             return not self.uuids
-        return self._known_kind is None
+        return self._known_kind is None or self.named_like_adapter
 
 
 def open_system_settings():
@@ -227,7 +234,8 @@ class BlueZ:
         controller = self._adapter()
         found = [BluetoothDevice(path, interfaces[DEVICE]) for path, interfaces in self._objects().items()
                  if DEVICE in interfaces and path.startswith(controller + "/")]
-        return sorted(found, key=lambda device: (not device.may_be_adapter, not device.paired, device.name.lower()))
+        return sorted(found, key=lambda device: (not device.may_be_adapter, not device.named_like_adapter,
+                                                 not device.paired, device.name.lower()))
 
     def scan(self, seconds, on_devices=None, until=None):
         """ search for devices; until(devices) can end the search earlier """

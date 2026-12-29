@@ -59,7 +59,7 @@ class FakeBlueZ(threading.Thread):
         self.powered = True
         self.pin = "1234"
         self.channel = None  # asked by the last connection
-        self.nearby = {ELM: ("OBDII", bluetooth.SPP_UUID, None),
+        self.nearby = {ELM: ("OBDII", bluetooth.SPP_UUID, "audio-headset"),
                        KEYBOARD: ("A keyboard", "00001124-0000-1000-8000-00805f9b34fb", "input-keyboard")}
         self.devices = {}
         self.agents = {}
@@ -177,8 +177,8 @@ class TestUrl(unittest.TestCase):
 
 
 class TestDevice(unittest.TestCase):
-    def check(self, kind, may_be_adapter, icon=None, paired=False, uuids=()):
-        properties = {"Paired": ("b", paired), "UUIDs": ("as", list(uuids))}
+    def check(self, kind, may_be_adapter, icon=None, paired=False, uuids=(), name="Something"):
+        properties = {"Alias": ("s", name), "Paired": ("b", paired), "UUIDs": ("as", list(uuids))}
         if icon:
             properties["Icon"] = ("s", icon)
         device = bluetooth.BluetoothDevice("/", properties)
@@ -195,6 +195,10 @@ class TestDevice(unittest.TestCase):
         # an adapter that reports a wrong type can still be used
         self.check("Headset", True, icon="audio-headset", paired=True)
         self.check("Headset", True, icon="audio-headset", paired=True, uuids=[spp])
+        # its name helps to find it before the pairing, but not after, when its services are known
+        for name in ("OBDII", "OBDLink MX+", "ELM327", "Android-Vlink", "V-LINK", "KONNWEI"):
+            self.check("Headset", True, icon="audio-headset", name=name)
+        self.check("Headset", False, icon="audio-headset", name="OBDII", paired=True, uuids=[audio])
 
 
 class TestSystemSettings(unittest.TestCase):
@@ -233,7 +237,11 @@ class TestBlueZ(unittest.TestCase):
         with BlueZ() as bluez:
             self.assertEqual([d.address for d in bluez.devices()], [HEADSET])
             self.assertFalse(bluez.devices()[0].may_be_adapter)
-            found = {d.address: d for d in bluez.scan(0)}
+            # another device with a serial port, like a car stereo, doesn't come before the adapter
+            self.fake.add("AA:BB:CC:DD:EE:04", "A stereo", bluetooth.SPP_UUID, "audio-headset")
+            self.fake.devices[self.fake.path("AA:BB:CC:DD:EE:04")]["UUIDs"] = ("as", [bluetooth.SPP_UUID])
+            self.assertEqual([d.name for d in bluez.scan(0)], ["OBDII", "A stereo", "My headset", "A keyboard"])
+            found = {d.address: d for d in bluez.devices()}
             self.assertFalse(found[ELM].paired)
             bluez.pair(ELM)
             device = next(d for d in bluez.devices() if d.address == ELM)

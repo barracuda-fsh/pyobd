@@ -18,14 +18,17 @@ STATUS_COLUMN = 3
 def show_tips(parent):
     """ explains what to do; returns False if the user cancelled """
     message = "1. Plug the adapter into the car and turn the ignition on.\n"
+    name = "The adapter is often called OBDII, and it can be shown as another type of device, like a headset.\n\n"
     if sys.platform.startswith("linux"):
         message += ("2. Click Search, select the adapter and click Pair. The PIN is usually 1234 or 0000.\n"
                     "3. Click \"Use this adapter\", then choose Connect in the OBD-II menu.\n\n"
+                    + name +
                     "If the connection fails or drops, enter 1 or 2 as the RFCOMM channel.\n\n"
                     "To unpair the adapter, select it and click Unpair.\n\nOpen the pairing window now?")
     else:
         message += ("2. Pair it in the Bluetooth settings. The PIN is usually 1234 or 0000.\n"
-                    "3. Come back to pyOBD, open Configure and select the new serial port.\n\n")
+                    "3. Come back to pyOBD, open Configure and select the new serial port.\n\n"
+                    + name)
         if sys.platform == "win32":
             message += "Windows can create two COM ports for one adapter. If the first one fails, try the other.\n\n"
         message += "To unpair the adapter, remove it in the same settings.\n\nOpen the Bluetooth settings now?"
