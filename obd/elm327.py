@@ -36,6 +36,7 @@ import time
 import logging
 from .protocols import *
 from .utils import OBDStatus
+from .bluetooth import BluetoothSerial, URL_SCHEME as BLUETOOTH_SCHEME
 
 
 logger = logging.getLogger(__name__)
@@ -131,11 +132,12 @@ class ELM327:
 
         # ------------- open port -------------
         try:
-            self.__port = serial.serial_for_url(portname,
-                                                parity=serial.PARITY_NONE,
-                                                stopbits=1,
-                                                bytesize=8,
-                                                timeout=10)  # seconds
+            open_port = BluetoothSerial if portname.startswith(BLUETOOTH_SCHEME) else serial.serial_for_url
+            self.__port = open_port(portname,
+                                    parity=serial.PARITY_NONE,
+                                    stopbits=1,
+                                    bytesize=8,
+                                    timeout=10)  # seconds
             print('Port '+portname+' created')
             self.__port.write_timeout = timeout
         except serial.SerialException as e:
@@ -337,10 +339,10 @@ class ELM327:
 
     def set_baudrate(self, baud):
         if baud is None:
-            # when connecting to pseudo terminal, don't bother with auto baud
-            if self.port_name().startswith("/dev/pts"):
-                logger.debug("Detected pseudo terminal, skipping baudrate setup")
-                print("Detected pseudo terminal, skipping baudrate setup")
+            # when connecting to pseudo terminal or Bluetooth, don't bother with auto baud
+            if self.port_name().startswith(("/dev/pts", BLUETOOTH_SCHEME)):
+                logger.debug("Detected pseudo terminal or Bluetooth, skipping baudrate setup")
+                print("Detected pseudo terminal or Bluetooth, skipping baudrate setup")
                 self.__port.baudrate = 38400
                 return True
             else:

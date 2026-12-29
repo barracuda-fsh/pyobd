@@ -5,3 +5,4 @@ tornado
 pint
 pillow
 six
+jeepney>=0.8; sys_platform == "linux"

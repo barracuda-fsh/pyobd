@@ -99,6 +99,7 @@ ID_RECORD = 511
 RECORDING_EXT = ".prec"
 RECORDING_WILDCARD = "pyOBD recording (*.prec)|*.prec|All files (*.*)|*.*"
 ID_REPLAY = 512
+ID_BLUETOOTH = 513
 
 # Define notification event for sensor result window
 EVT_RESULT_ID = 1000
@@ -2935,6 +2936,7 @@ class MyApp(wx.App):
 
         self.settingmenu = wx.Menu()
         self.settingmenu.Append(ID_CONFIG, "Configure", " Configure pyOBD")
+        self.settingmenu.Append(ID_BLUETOOTH, "Manage Bluetooth devices", " Pair or unpair a Bluetooth adapter")
         self.settingmenu.Append(ID_RESET, "Connect", " Reopen and connect to device")
         self.settingmenu.Append(ID_RECORD, "Record...", " Connect and record all sensors to a JSON file until Disconnect")
         self.settingmenu.Append(ID_REPLAY, "Replay...", " Play back a recorded JSON file instead of a car")
@@ -2964,6 +2966,7 @@ class MyApp(wx.App):
         self.frame.Bind(wx.EVT_MENU, self.OnExit, id=ID_EXIT)  # attach the menu-event ID_EXIT to the
         self.frame.Bind(wx.EVT_MENU, self.QueryClear, id=ID_CLEAR)
         self.frame.Bind(wx.EVT_MENU, self.Configure, id=ID_CONFIG)
+        self.frame.Bind(wx.EVT_MENU, self.OnBluetooth, id=ID_BLUETOOTH)
         self.frame.Bind(wx.EVT_MENU, self.OpenPort, id=ID_RESET)
         self.frame.Bind(wx.EVT_MENU, self.OnRecord, id=ID_RECORD)
         self.frame.Bind(wx.EVT_MENU, self.OnReplay, id=ID_REPLAY)
@@ -3744,6 +3747,31 @@ the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  0211
         available = obd.scan_serial()
 
         return available
+
+    def OnBluetooth(self, e=None):
+        from bluetooth_dialog import BluetoothDialog, show_system_settings, show_tips
+        if not show_tips(self.frame):
+            return
+        if not sys.platform.startswith("linux"):  # the system creates a serial port for a paired adapter
+            show_system_settings(self.frame)
+            return
+        diag = BluetoothDialog(self.frame, self.COMPORT or "")
+        if diag.ShowModal() == wx.ID_OK:
+            self.SavePort(diag.url)
+        elif any(address in str(self.COMPORT) for address in diag.unpaired):
+            self.SavePort("AUTO")  # the saved adapter can't be used anymore
+        diag.Destroy()
+
+    def SavePort(self, port):
+        self.COMPORT = port
+        if not self.config.has_section("pyOBD"):
+            # all the settings, because a file with only some of them is ignored at startup
+            self.config.add_section("pyOBD")
+            for name in ("BAUDRATE", "FAST", "UNITS", "SERTIMEOUT", "RECONNATTEMPTS"):
+                self.config.set("pyOBD", name, getattr(self, name))
+        self.config.set("pyOBD", "COMPORT", port)
+        with open(self.configfilepath, "w") as f:
+            self.config.write(f)
 
     def Configure(self, e=None):
         id = 0
